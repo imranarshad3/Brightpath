@@ -1,0 +1,58 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { useApp } from '../../components/AppProvider';
+import { Button, Card, FilterChips, Table } from '../../components/ui';
+import { TIMETABLE, TIMETABLE_DAYS, TIMETABLE_SLOTS } from '../../lib/schoolData';
+
+const ROLE_VIEW = { teacher: 'Teacher', 'student-primary': 'Primary', 'student-secondary': 'Secondary' };
+
+export default function TimetableClient() {
+  const { lang, tr, user } = useApp();
+  const ur = lang === 'ur';
+  const [view, setView] = useState('Middle');
+
+  // the signed-in role is only known after the provider reads it from storage
+  useEffect(() => {
+    setView(ROLE_VIEW[user?.role] || 'Middle');
+  }, [user?.role]);
+
+  const views = [
+    { value: 'Primary', label: ur ? 'پرائمری (جماعت 4-A)' : 'Primary (Class 4-A)' },
+    { value: 'Middle', label: ur ? 'مڈل (جماعت 7-A)' : 'Middle (Class 7-A)' },
+    { value: 'Secondary', label: ur ? 'سیکنڈری (جماعت 10-A)' : 'Secondary (Class 10-A)' },
+    { value: 'Teacher', label: ur ? 'استاد (ریاضی)' : 'Teacher (Mathematics)' },
+  ];
+
+  const rows = TIMETABLE[view].map((cells, i) => ({ id: TIMETABLE_SLOTS[i], cells }));
+  const columns = [
+    { key: 'id', label: ur ? 'وقت' : 'Time', render: (r) => <strong className="num">{r.id}</strong> },
+    ...TIMETABLE_DAYS.map((d, i) => ({
+      key: `d${i}`,
+      label: tr(d),
+      render: (r) => r.cells[i] || <span className="tt-free">{ur ? 'فارغ' : 'Free'}</span>,
+    })),
+  ];
+
+  return (
+    <div className="container page">
+      <div className="page-head">
+        <h1>{ur ? 'ہفتہ وار ٹائم ٹیبل' : 'Weekly Timetable'}</h1>
+        <p>{ur ? 'پیر تا جمعہ، ہر پیریڈ 45 منٹ۔ وقفہ 10:15 تا 10:45۔' : 'Monday to Friday, 45-minute periods. Break 10:15 – 10:45.'}</p>
+      </div>
+
+      <div className="no-print">
+        <FilterChips items={views} active={view} onSelect={setView} ariaLabel={ur ? 'ٹائم ٹیبل منتخب کریں' : 'Choose timetable'} />
+      </div>
+
+      <Card className="tt-card">
+        <div className="card-head">
+          <h3>{views.find((v) => v.value === view).label}</h3>
+          <Button variant="ghost" size="sm" className="no-print" onClick={() => window.print()}>
+            {ur ? 'پرنٹ کریں' : 'Print'}
+          </Button>
+        </div>
+        <Table columns={columns} rows={rows} />
+      </Card>
+    </div>
+  );
+}

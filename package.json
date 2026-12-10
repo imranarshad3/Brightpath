@@ -1,0 +1,1 @@
+{"dependencies":{"next":"14.2.33","react":"18.3.1","react-dom":"18.3.1"},"description":"BrightPath School & LMS — complete Next.js + React project. Play Group to Class 10.","name":"brightpath-school-lms","private":true,"scripts":{"build":"next build","dev":"next dev","lint":"next lint","start":"next start"},"version":"1.0.0"}
