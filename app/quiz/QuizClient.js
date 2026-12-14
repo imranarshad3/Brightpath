@@ -61,6 +61,28 @@ export default function QuizClient() {
 
   const retry = () => switchSection(section);
 
+  // Honour ?section=Primary|Middle|Secondary links (e.g. from a course page).
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get('section');
+    if (requested && QUIZ_BANK[requested]) {
+      switchSection(requested);
+    }
+    // Runs once on mount; switchSection is intentionally not a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Finish the quiz automatically when the 15-minute timer runs out.
+  useEffect(() => {
+    if (done || sec > 0) return;
+    setDone(true);
+    showToast(
+      lang === 'ur'
+        ? `وقت ختم! آپ کا اسکور: ${score}/${questions.length}`
+        : `Time is up! Your score: ${score}/${questions.length}`
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sec, done]);
+
   const SECTION_TABS = [
     { id: 'Primary', label: lang === 'ur' ? 'پرائمری (پلے گروپ–4)' : 'Primary (PG – 4)' },
     { id: 'Middle', label: lang === 'ur' ? 'مڈل (5–8)' : 'Middle (5 – 8)' },

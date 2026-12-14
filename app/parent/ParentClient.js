@@ -17,9 +17,9 @@ import {
   Textarea,
 } from '../../components/ui';
 
+// Rashid Raza's two children (matches the Parent role preset and seeded student records).
 const CHILDREN = [
   { id: 'STU-1001', name: 'Ali Raza', className: 'Class 4-A', section: 'Primary', sectionLabel: 'Primary (PG – Class 4)', invoiceId: 'INV-2026-01', teacher: 'Ms. Hina Tariq' },
-  { id: 'STU-1004', name: 'Sara Khan', className: 'Class 7-A', section: 'Middle', sectionLabel: 'Middle (Class 5 – 8)', invoiceId: 'INV-2026-02', teacher: 'Mr. Bilal Mahmood' },
   { id: 'STU-1007', name: 'Ahmed Raza', className: 'Class 10-A', section: 'Secondary', sectionLabel: 'Secondary (Class 9 – 10)', invoiceId: 'INV-2026-03', teacher: 'Prof. Tariq Jamil' },
 ];
 
@@ -32,7 +32,7 @@ export default function ParentClient() {
 
   const childMeta = CHILDREN.find((c) => c.id === selectedChildId) || CHILDREN[0];
   const studentRec = students.find((s) => s.id === selectedChildId) || { attendancePct: 94, avgMarks: 91 };
-  const childFee = fees.find((f) => f.studentName === childMeta.name) || fees[0];
+  const childFee = fees.find((f) => f.studentName === childMeta.name);
   const childResults = results.filter((r) => r.studentName === childMeta.name);
   const childHomework = homework.filter((h) => h.section === childMeta.section);
 

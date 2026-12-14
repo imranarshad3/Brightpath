@@ -1,0 +1,53 @@
+import { NextResponse } from 'next/server';
+import { getCurrentProfile } from '../../../../lib/auth';
+import { supabaseAdmin } from '../../../../lib/supabase/admin';
+
+export const dynamic = 'force-dynamic';
+
+export async function PATCH(request, { params }) {
+  try {
+    const profile = await getCurrentProfile();
+    if (!profile) {
+      return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+    }
+
+    const { id } = await params;
+    const body = await request.json().catch(() => ({}));
+    const status = body.status === 'Submitted' ? 'Submitted' : 'Pending';
+
+    const db = supabaseAdmin();
+
+    const { data: task, error: taskError } = await db
+      .from('homework')
+      .select('id')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (taskError) throw taskError;
+    if (!task) {
+      return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    }
+
+    const { data, error } = await db
+      .from('homework_submissions')
+      .upsert(
+        {
+          homework_id: id,
+          student_id: profile.id,
+          status,
+          stars: status === 'Submitted' ? 20 : 0,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'homework_id,student_id' }
+      )
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return NextResponse.json({ submission: data });
+  } catch (err) {
+    console.error('PATCH /api/homework/[id]', err);
+    return NextResponse.json({ error: 'update_failed' }, { status: 500 });
+  }
+}

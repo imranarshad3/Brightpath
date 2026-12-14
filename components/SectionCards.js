@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { useApp } from './AppProvider';
 import { ACADEMIC_SECTIONS } from '../lib/schoolData';
 import Icon from './Icons';
-import { SectionIllustration } from './Illustrations';
 
 export const SECTIONS = ACADEMIC_SECTIONS;
 
@@ -18,13 +17,19 @@ export default function SectionCards() {
             <span className="section-age">{tr(s.ages)}</span>
           </div>
           <div className="section-illus">
-            <SectionIllustration section={s.id} />
+            <img
+              src={`/images/kid-${s.id}.jpg`}
+              alt=""
+              width="334"
+              height="352"
+              loading="lazy"
+            />
           </div>
           <h3>{tr(s.title)}</h3>
           <p>{tr(s.desc)}</p>
           <div className="card-cta">
             <Link href={s.href} className="btn">
-              <span>{t.home.explore}</span>
+              <span>{t.home.learnMore}</span>
               <Icon name="arrowRight" size={16} flipRtl />
             </Link>
           </div>

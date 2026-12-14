@@ -33,7 +33,7 @@ export default function ContactClient() {
       </div>
 
       <div className="grid grid-2">
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div className="card contact-card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
             <div className="icon-tile tile-purple" style={{ margin: 0, width: 46, height: 46, flex: 'none' }}>
               <Icon name="mapPin" size={20} />
@@ -62,6 +62,9 @@ export default function ContactClient() {
               <p dir="ltr">info@brightpath.edu.pk</p>
             </div>
           </div>
+          <figure className="contact-photo">
+            <img src="/images/campus-lg.jpg" alt={ur ? 'برائٹ پاتھ اسکول کا کیمپس' : 'BrightPath School campus in Lahore'} loading="lazy" />
+          </figure>
         </div>
 
         <div className="card">

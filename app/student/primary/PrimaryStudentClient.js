@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { useApp } from '../../../components/AppProvider';
 import Icon from '../../../components/Icons';
 import { BadgeIllustration, ProgramKid } from '../../../components/Illustrations';
@@ -13,12 +14,87 @@ const FUN_SUBJECTS = [
   { key: 'urdu', labelEn: 'Urdu Nazm & Stories', labelUr: 'اردو نظم و کہانیاں', pct: 80 },
 ];
 
+function formatDue(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function toQuest(row) {
+  return {
+    id: row.id,
+    section: 'Primary',
+    subject: row.subject,
+    title: { en: row.title, ur: row.title_ur || row.title },
+    due: formatDue(row.due_date),
+    status: row.status,
+  };
+}
+
 export default function PrimaryStudentClient() {
   const { lang, tr, homework, toggleHomeworkStatus, showToast } = useApp();
-  const myQuests = homework.filter((h) => h.section === 'Primary');
+  const [liveHomework, setLiveHomework] = useState(null);
+  const [syncing, setSyncing] = useState(null);
+
+  // Signed-in students read their homework from Supabase; signed-out visitors
+  // keep the demo data so the public preview still looks complete.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/homework', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data.homework)) {
+          setLiveHomework(data.homework.map(toQuest));
+        }
+      } catch {
+        // Keep demo data when the API is unreachable.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const myQuests =
+    liveHomework ?? homework.filter((h) => h.section === 'Primary');
+
+  async function toggleQuest(q) {
+    const done = q.status === 'Submitted';
+    if (!liveHomework) {
+      toggleHomeworkStatus(q.id);
+      return;
+    }
+
+    setSyncing(q.id);
+    try {
+      const res = await fetch(`/api/homework/${q.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: done ? 'Pending' : 'Submitted' }),
+      });
+      if (!res.ok) throw new Error('request failed');
+      setLiveHomework((rows) =>
+        (rows || []).map((row) =>
+          row.id === q.id ? { ...row, status: done ? 'Pending' : 'Submitted' } : row
+        )
+      );
+      showToast(
+        !done
+          ? lang === 'ur' ? 'شاباش! آپ نے 1 ستارہ جیت لیا!' : 'Awesome job! You earned +20 Stars!'
+          : lang === 'ur' ? 'کام دوبارہ فعال ہو گیا' : 'Task marked active'
+      );
+    } catch {
+      showToast(lang === 'ur' ? 'محفوظ نہیں ہو سکا، دوبارہ کوشش کریں' : 'Could not save. Please try again.');
+    } finally {
+      setSyncing(null);
+    }
+  }
 
   return (
-    <div className="container page">
+    <div className="container page student-home">
       <div className="dash">
         <StudentSidebar
           name="Ali Raza"
@@ -28,13 +104,18 @@ export default function PrimaryStudentClient() {
 
         <div className="dash-main">
           <div className="dash-hero">
+            <span className="dash-eyebrow">
+              {lang === 'ur' ? 'پرائمری سیکشن · جماعت 4-A' : 'Primary Section · Class 4-A'}
+            </span>
             <h1>{lang === 'ur' ? 'السلام علیکم، علی 👋' : 'Assalam o Alaikum, Ali 👋'}</h1>
             <p>{lang === 'ur' ? 'سیکھتے رہیں اور آگے بڑھتے رہیں!' : 'Keep learning and growing!'}</p>
             <span className="streak-pill">
               <Icon name="flame" size={15} />
               {lang === 'ur' ? '12 دن کا تسلسل' : '12 Day Streak'}
             </span>
-            <ProgramKid section="primary" />
+            <div className="kid-portrait">
+              <ProgramKid section="primary" />
+            </div>
           </div>
 
           <div className="quick-tiles-5" style={{ marginBottom: 20 }}>
@@ -82,6 +163,9 @@ export default function PrimaryStudentClient() {
                   const done = q.status === 'Submitted';
                   return (
                     <div key={q.id} className="row-item">
+                      <span className="quest-mark" aria-hidden="true">
+                        {q.subject.charAt(0)}
+                      </span>
                       <div>
                         <strong>
                           {q.subject}: {tr(q.title)}
@@ -91,14 +175,8 @@ export default function PrimaryStudentClient() {
                       <Button
                         size="sm"
                         variant={done ? 'green' : 'primary'}
-                        onClick={() => {
-                          toggleHomeworkStatus(q.id);
-                          showToast(
-                            !done
-                              ? lang === 'ur' ? 'شاباش! آپ نے 1 ستارہ جیت لیا!' : 'Awesome job! You earned +20 Stars!'
-                              : lang === 'ur' ? 'کام دوبارہ فعال ہو گیا' : 'Task marked active'
-                          );
-                        }}
+                        disabled={syncing === q.id}
+                        onClick={() => toggleQuest(q)}
                       >
                         <Icon name="star" size={14} />
                         {done
@@ -124,17 +202,7 @@ export default function PrimaryStudentClient() {
                   />
                 ))}
               </div>
-              <div
-                style={{
-                  marginTop: 18,
-                  padding: '14px',
-                  borderRadius: 16,
-                  background: 'var(--lavender)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 14,
-                }}
-              >
+              <div className="badge-panel">
                 <BadgeIllustration earned />
                 <div>
                   <strong>{lang === 'ur' ? 'سپر اسٹار بیج!' : '5 Gold Badges Unlocked!'}</strong>

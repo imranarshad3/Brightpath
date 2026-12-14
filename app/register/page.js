@@ -1,10 +1,10 @@
-import RegisterClient from './RegisterClient';
+import { redirect } from 'next/navigation';
 
 export const metadata = {
-  title: 'Register — BrightPath School & LMS',
-  description: 'Create a Student, Teacher, or Parent account on BrightPath School & LMS.',
+  title: 'Create account — BrightPath School & LMS',
+  description: 'Create your BrightPath portal account.',
 };
 
 export default function RegisterPage() {
-  return <RegisterClient />;
+  redirect('/sign-up');
 }

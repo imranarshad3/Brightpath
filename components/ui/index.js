@@ -341,6 +341,7 @@ export function Skeleton({ height = 20, width = '100%', radius = 12 }) {
 
 export function Modal({ open, onClose, title, children, footer, closeLabel = 'Close' }) {
   const closeRef = useRef(null);
+  const panelRef = useRef(null);
   const titleId = useId();
 
   useEffect(() => {
@@ -348,7 +349,24 @@ export function Modal({ open, onClose, title, children, footer, closeLabel = 'Cl
     const prevFocus = document.activeElement;
     closeRef.current?.focus();
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const focusables = panelRef.current?.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusables || focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
@@ -364,6 +382,7 @@ export function Modal({ open, onClose, title, children, footer, closeLabel = 'Cl
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
+        ref={panelRef}
         className="modal-panel card"
         role="dialog"
         aria-modal="true"

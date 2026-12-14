@@ -38,11 +38,16 @@ npm start
 | `/login` | Login |
 | `/register` | Register / Create Account |
 | `/admin` | Admin Dashboard |
+| `/principal` | Principal Dashboard |
+| `/accountant` | Accountant Dashboard (fees & challans) |
+| `/teacher` | Teacher Dashboard |
+| `/teacher/attendance` | Teacher — Mark Attendance (interactive) |
+| `/timetable` | Class Timetable |
+| `/parent` | Parent Portal |
 | `/student/primary` | Student Dashboard — Primary, Ali (Class 1–5) |
 | `/student/middle` | Student Dashboard — Middle, Sara (Class 6–8) |
 | `/student/secondary` | Student Dashboard — Secondary, Ahmed (Class 9–10) |
-| `/teacher/attendance` | Teacher — Mark Attendance (interactive) |
-| `/parent` | Parent Portal |
+| `/student/attendance` | Student — My Attendance |
 | `/courses` | Our Courses (Primary / Middle / Secondary filter) |
 | `/courses/[subject]` | Single course page, e.g. `/courses/mathematics` |
 | `/quiz` | Mathematics Quiz (interactive, timer + score) |
@@ -51,11 +56,26 @@ npm start
 
 ## Interactive pages (`'use client'`)
 
-- **Quiz** — 5 questions, selectable answers, live 15:00 timer, score at the end.
+- **Quiz** — per-section question banks, selectable answers, live 15:00 timer that auto-finishes, score at the end.
 - **Teacher Attendance** — P / A / L buttons per student, live Present / Absent / Late counts, Save Attendance toast.
-- **Courses** — filter by Primary / Middle / Secondary.
+- **Courses** — filter by Primary / Middle / Secondary, and honours the header search (`/courses?q=…`).
+- **Role portals** — admin, principal, accountant, teacher, parent and student dashboards all read/write the shared app state.
 
 All other pages are React Server Components.
+
+## Demo data & state
+
+There is no backend: authentication is a client-side role switcher and every mutation
+(students, fees, notices, homework, lectures) is persisted in `localStorage` under
+`brightpath_app_state_v1`. Clearing site data resets the demo to its seeded values.
+
+## Lint
+
+```bash
+npm run lint
+```
+
+ESLint runs with `eslint-config-next` (`next/core-web-vitals`).
 
 ## Structure
 
@@ -66,10 +86,11 @@ app/
   page.js            Homepage
   about/  academics/  admissions/  classes/  lms/
   gallery/  notices/  results/  fees/  contact/
-  login/  register/  admin/  parent/
-  student/primary|middle|secondary/
-  teacher/attendance/  courses/  courses/[subject]/
-  quiz/  rewards/  profile/
+  login/  register/  profile/  admin/  principal/  accountant/
+  teacher/  teacher/attendance/  parent/  timetable/
+  student/primary|middle|secondary/  student/attendance/
+  courses/  courses/[subject]/  quiz/  rewards/
+  error.js  not-found.js  robots.js  sitemap.js
 components/
   Header.js  Footer.js  Sidebar.js  StudentSidebar.js
   SectionCards.js  CourseCard.js  StatCard.js
@@ -88,4 +109,3 @@ components/
 - Phone: +92 300 1234567
 - Email: info@brightpath.edu.pk
 - Address: 123 Education Road, Lahore, Pakistan
-# Brightpath

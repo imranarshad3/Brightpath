@@ -16,6 +16,24 @@ const AppContext = createContext(null);
 
 const STORAGE_KEY = 'brightpath_app_state_v1';
 
+// Stable, collision-free IDs for demo records (safe after deletions).
+function nextId(prefix, list) {
+  const highest = list.reduce((max, item) => {
+    const match = String(item?.id || '').match(/(\d+)$/);
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  return `${prefix}-${highest + 1}`;
+}
+
+// Matches the date style used across the seeded demo data, e.g. "10 Dec 2026".
+function today() {
+  return new Date().toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 const DEFAULT_USER = {
   role: 'admin',
   name: 'Admin User',
@@ -64,7 +82,7 @@ export function AppProvider({ children }) {
         if (parsed.lang === 'ur' || parsed.lang === 'en') setLangState(parsed.lang);
         if (parsed.user && parsed.user.role) setUser(parsed.user);
         if (parsed.theme === 'dark') setTheme('dark');
-        const restore = { students: setStudents, teachers: setTeachers, fees: setFees, notices: setNotices, homework: setHomework, results: setResults, lectures: setLectures };
+        const restore = { students: setStudents, teachers: setTeachers, parents: setParents, fees: setFees, notices: setNotices, homework: setHomework, results: setResults, lectures: setLectures, notifications: setNotifications };
         Object.entries(restore).forEach(([key, set]) => {
           if (Array.isArray(parsed[key])) set(parsed[key]);
         });
@@ -84,12 +102,12 @@ export function AppProvider({ children }) {
     if (hydrated) {
       try {
         // shortcut: records live in this browser only (localStorage); move to a real database when several people must share them
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ lang, user, theme, students, teachers, fees, notices, homework, results, lectures }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ lang, user, theme, students, teachers, parents, fees, notices, homework, results, lectures, notifications }));
       } catch {
         // Ignore storage quota issues
       }
     }
-  }, [lang, user, theme, students, teachers, fees, notices, homework, results, lectures, hydrated]);
+  }, [lang, user, theme, students, teachers, parents, fees, notices, homework, results, lectures, notifications, hydrated]);
 
   const showToast = useCallback((message) => {
     setToast(message);
@@ -118,13 +136,17 @@ export function AppProvider({ children }) {
     });
   }, []);
 
+  const updateUser = useCallback((patch) => {
+    setUser((prev) => ({ ...prev, ...patch }));
+  }, []);
+
   const logout = useCallback(() => {
     setUser({ role: 'guest', name: 'Guest', subtitle: 'Signed Out', email: '', authenticated: false });
   }, []);
 
   const addStudent = useCallback((student) => {
     setStudents((prev) => [
-      { ...student, id: `STU-${1000 + prev.length + 1}` },
+      { ...student, id: nextId('STU', prev) },
       ...prev,
     ]);
   }, []);
@@ -139,17 +161,16 @@ export function AppProvider({ children }) {
 
   const addTeacher = useCallback((teacher) => {
     setTeachers((prev) => [
-      { ...teacher, id: `TCH-${200 + prev.length + 1}`, status: teacher.status || 'Active' },
+      { ...teacher, id: nextId('TCH', prev), status: teacher.status || 'Active' },
       ...prev,
     ]);
   }, []);
 
   const recordFeePayment = useCallback((invoiceId, method = 'Bank Transfer') => {
-    const today = '04 Dec 2026';
     setFees((prev) =>
       prev.map((f) =>
         f.id === invoiceId
-          ? { ...f, paidAmount: f.amount, status: 'Paid', date: today, method }
+          ? { ...f, paidAmount: f.amount, status: 'Paid', date: today(), method }
           : f
       )
     );
@@ -158,12 +179,12 @@ export function AppProvider({ children }) {
   const addNotice = useCallback((notice) => {
     setNotices((prev) => [
       {
-        id: `NOT-${prev.length + 1}`,
+        id: nextId('NOT', prev),
         category: notice.category || 'Events',
         categoryLabel: { en: notice.category || 'Events', ur: notice.categoryUr || 'اطلاع' },
         title: { en: notice.titleEn, ur: notice.titleUr || notice.titleEn },
         body: { en: notice.bodyEn, ur: notice.bodyUr || notice.bodyEn },
-        date: '04 Dec 2026',
+        date: today(),
         tag: { en: 'New', ur: 'نیا' },
         audience: notice.audience || 'All',
       },
@@ -174,7 +195,7 @@ export function AppProvider({ children }) {
   const addHomework = useCallback((hw) => {
     setHomework((prev) => [
       {
-        id: `HW-${prev.length + 1}`,
+        id: nextId('HW', prev),
         section: hw.section || 'Middle',
         className: hw.className || 'Class 7-A',
         subject: hw.subject || 'Mathematics',
@@ -197,7 +218,7 @@ export function AppProvider({ children }) {
   const addLecture = useCallback((lec) => {
     setLectures((prev) => [
       {
-        id: `LEC-${prev.length + 1}`,
+        id: nextId('LEC', prev),
         level: lec.level || 'Middle',
         subject: lec.subject || 'Mathematics',
         title: { en: lec.title, ur: lec.title },
@@ -235,6 +256,7 @@ export function AppProvider({ children }) {
         toggleTheme: () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark')),
         user,
         switchRole,
+        updateUser,
         logout,
         rolePresets: ROLE_PRESETS,
         students,

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useApp } from '../../components/AppProvider';
 import CourseCard from '../../components/CourseCard';
 import { CtaBand } from '../../components/PublicPages';
@@ -8,13 +9,16 @@ import { COURSES } from '../../lib/schoolData';
 
 export default function CoursesClient() {
   const { lang, tr } = useApp();
+  const searchParams = useSearchParams();
   const [level, setLevel] = useState('All');
   const [query, setQuery] = useState('');
 
+  const queryParam = searchParams.get('q') || '';
+
+  // Keep the search box in sync with the header search (?q=…) and back/forward navigation.
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get('q');
-    if (q) setQuery(q);
-  }, []);
+    setQuery(queryParam);
+  }, [queryParam]);
 
   const LEVEL_OPTIONS = [
     { value: 'All', label: lang === 'ur' ? 'تمام سطحیں' : 'All Levels' },

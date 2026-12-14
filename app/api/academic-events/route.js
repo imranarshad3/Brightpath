@@ -1,0 +1,132 @@
+import { NextResponse } from 'next/server';
+import { getCurrentProfile } from '../../../../lib/auth';
+import { supabaseAdmin } from '../../../../lib/supabase/admin';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  try {
+    const db = supabaseAdmin();
+    const { data, error } = await db
+      .from('academic_events')
+      .select('*')
+      .order('event_date', { ascending: true })
+      .order('start_time', { ascending: true });
+
+    if (error) throw error;
+    return NextResponse.json({ events: data || [] });
+  } catch (err) {
+    console.error('GET /api/academic-events', err);
+    return NextResponse.json({ error: 'events_unavailable' }, { status: 500 });
+  }
+}
+
+export async function POST(request) {
+  try {
+    const profile = await getCurrentProfile();
+    if (!profile) {
+      return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+    }
+
+    const { role } = profile;
+    if (!['admin', 'principal', 'teacher'].includes(role)) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const {
+      title, title_ur, description, description_ur,
+      event_date, start_time, end_time, category, section,
+    } = body;
+
+    if (!title || !event_date) {
+      return NextResponse.json({ error: 'title_and_date_required' }, { status: 422 });
+    }
+
+    const db = supabaseAdmin();
+    const { data, error } = await db
+      .from('academic_events')
+      .insert({
+        title,
+        title_ur: title_ur || null,
+        description,
+        description_ur: description_ur || null,
+        event_date,
+        start_time: start_time || null,
+        end_time: end_time || null,
+        category: category || 'general',
+        section: section || 'All',
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return NextResponse.json({ event: data }, { status: 201 });
+  } catch (err) {
+    console.error('POST /api/academic-events', err);
+    return NextResponse.json({ error: 'event_creation_failed' }, { status: 500 });
+  }
+}
+
+export async function PATCH(request) {
+  try {
+    const profile = await getCurrentProfile();
+    if (!profile) {
+      return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+    }
+
+    const { role } = profile;
+    if (!['admin', 'principal'].includes(role)) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const { id, ...updates } = body;
+
+    if (!id) {
+      return NextResponse.json({ error: 'event_id_required' }, { status: 422 });
+    }
+
+    const db = supabaseAdmin();
+    const { error } = await db
+      .from('academic_events')
+      .update(updates)
+      .eq('id', id);
+
+    if (error) throw error;
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error('PATCH /api/academic-events', err);
+    return NextResponse.json({ error: 'event_update_failed' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request) {
+  try {
+    const profile = await getCurrentProfile();
+    if (!profile) {
+      return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+    }
+
+    const { role } = profile;
+    if (!['admin', 'principal'].includes(role)) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+      return NextResponse.json({ error: 'event_id_required' }, { status: 422 });
+    }
+
+    const db = supabaseAdmin();
+    const { error } = await db.from('academic_events').delete().eq('id', id);
+
+    if (error) throw error;
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error('DELETE /api/academic-events', err);
+    return NextResponse.json({ error: 'event_delete_failed' }, { status: 500 });
+  }
+}

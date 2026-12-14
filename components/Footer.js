@@ -37,7 +37,7 @@ export default function Footer() {
       <div className="footer-grid">
         <div className="footer-brand-col">
           <span className="footer-logo">
-            <Icon name="book" size={24} />
+            <img src="/images/logo.png" alt="" width="27" height="30" loading="lazy" />
           </span>
           <div>
             <b translate="no">{t.brandName}</b>

@@ -558,7 +558,31 @@ export function CampusScene() {
   );
 }
 
-/* Rounded avatar portraits for the parent testimonials. */
-export function ParentAvatar({ variant = 0 }) {
+/* Rounded avatar portraits for the parent testimonials. When a name is
+   supplied we render an elegant monogram instead, so the portrait always
+   matches the person quoted (the demo photos are all the same family). */
+export function ParentAvatar({ variant = 0, name = '' }) {
+  const initials = name
+    ? name
+        .replace(/^(mr|mrs|ms|dr|prof)\.?\s+/i, '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((word) => word[0])
+        .join('')
+        .toUpperCase()
+    : '';
+
+  if (initials) {
+    return (
+      <span
+        className={`parent-avatar parent-avatar-initials tone-${variant % 3}`}
+        aria-hidden="true"
+      >
+        {initials}
+      </span>
+    );
+  }
+
   return <img src={`/images/parent-${variant % 3}.jpg`} alt="" className="parent-avatar" width="60" height="60" loading="lazy" />;
 }

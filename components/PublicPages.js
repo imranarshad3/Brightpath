@@ -44,7 +44,7 @@ export function StatsRow() {
   const { lang } = useApp();
   const ur = lang === 'ur';
   return (
-    <div className="grid grid-3">
+    <div className="grid grid-3 stats-row">
       <div className="card stat"><b className="num">15+</b><span>{ur ? 'سالہ تعلیمی امتیاز' : 'Years of Excellence'}</span></div>
       <div className="card stat"><b className="num">2,450+</b><span>{ur ? 'فعال طلبہ' : 'Happy Students'}</span></div>
       <div className="card stat"><b className="num">140+</b><span>{ur ? 'ماہر اساتذہ' : 'Expert Teachers'}</span></div>
@@ -109,23 +109,26 @@ export function HomeView() {
     { title: ur ? 'ملاقات اور جائزہ' : 'Visit & Assessment', desc: ur ? 'کیمپس دیکھیں اور مختصر جائزہ دیں۔' : 'Tour the campus and take a short assessment.' },
     { title: ur ? 'داخلہ مکمل' : 'Enrol & Start', desc: ur ? 'فیس جمع کروائیں اور پورٹل تک رسائی پائیں۔' : 'Confirm the seat and get your portal login.' },
   ];
-  const stripIcons = ['classes', 'assess', 'rewards', 'progress', 'teachers', 'support'];
+  const stripIcons = ['video', 'checkCircle', 'award', 'chart', 'users', 'support'];
 
   return (
     <>
       {/* ---------- Hero ---------- */}
       <section className="hero">
-        <span className="hero-leaf hero-leaf-l" aria-hidden="true" />
-        <span className="hero-leaf hero-leaf-r" aria-hidden="true" />
-        <div className="hero-grid">
+        <div className="hero-inner">
           <div className="hero-copy">
             <span className="eyebrow">
-              <Icon name="star" size={14} />
+              <Icon name="star" size={13} />
               <span>{t.home.eyebrow}</span>
             </span>
             <h1 className="hero-title">
-              {t.home.heroTitle.map((line) => (
-                <span key={line}>{line}</span>
+              {t.home.heroTitle.map((line, i) => (
+                <span
+                  key={line}
+                  className={i === t.home.heroTitle.length - 1 ? 'accent' : undefined}
+                >
+                  {line}
+                </span>
               ))}
             </h1>
             <p className="hero-lead">
@@ -145,9 +148,64 @@ export function HomeView() {
                 <span>{t.home.watchVideo}</span>
               </Link>
             </div>
+            <div className="hero-proof">
+              <div className="hero-avatars" aria-hidden="true">
+                {[0, 1, 2].map((i) => (
+                  <img
+                    key={i}
+                    src={`/images/parent-${i}.jpg`}
+                    alt=""
+                    width="36"
+                    height="36"
+                    loading="lazy"
+                  />
+                ))}
+              </div>
+              <div className="hero-proof-copy">
+                <b className="num">2,450+</b>
+                <span>{ur ? 'خاندان ہمارے اسکول پر بھروسہ کرتے ہیں' : 'families trust our school'}</span>
+              </div>
+              <span className="hero-proof-sep" aria-hidden="true" />
+              <div className="hero-rating">
+                <span className="stars" aria-hidden="true">
+                  {[0, 1, 2, 3, 4].map((st) => (
+                    <Icon key={st} name="star" size={11} />
+                  ))}
+                </span>
+                <span>
+                  <b>4.9</b>/5 {ur ? 'والدین کی رائے' : 'parent rating'}
+                </span>
+              </div>
+            </div>
           </div>
           <div className="hero-art">
-            <img src="/images/hero.jpg" alt="" className="hero-photo" width="961" height="308" />
+            <span className="hero-blob" aria-hidden="true" />
+            <figure className="hero-photo-frame">
+              <img
+                src="/images/hero-kids.jpg"
+                alt="BrightPath students outside the school campus"
+                className="hero-photo"
+                width="924"
+                height="616"
+                loading="eager"
+              />
+            </figure>
+            <div className="hero-card hero-card-admissions">
+              <span className="hero-card-icon">
+                <Icon name="calendar" size={18} />
+              </span>
+              <span>
+                <small>{ur ? 'داخلے' : 'Admissions'}</small>
+                <b>{ur ? 'سیشن 2027 کھل گئے' : 'Now open for 2027'}</b>
+              </span>
+            </div>
+            <div className="hero-card hero-card-success">
+              <span className="hero-card-stat">98%</span>
+              <span>
+                <b>{ur ? 'کامیابی کی شرح' : 'Success rate'}</b>
+                <small>{ur ? 'بورڈ نتائج' : 'Board results'}</small>
+              </span>
+            </div>
           </div>
         </div>
       </section>
@@ -157,7 +215,9 @@ export function HomeView() {
         <div className="strip">
           {t.home.strip.map((label, i) => (
             <span key={label} className="strip-item">
-              <img src={`/images/ic-${stripIcons[i]}.png`} alt="" className="art-icon" width="50" height="45" />
+              <span className={`strip-icon tone-${i}`} aria-hidden="true">
+                <Icon name={stripIcons[i]} size={17} />
+              </span>
               <span>{label}</span>
             </span>
           ))}
@@ -204,9 +264,11 @@ export function HomeView() {
         {/* ---------- Legacy + stats ---------- */}
         <section className="section legacy">
           <div className="legacy-photo">
-            <img src="/images/campus.jpg" alt="" className="campus-scene" loading="lazy" />
+            <img src="/images/campus-lg.jpg" alt="BrightPath School campus building" className="campus-scene" width="920" height="492" loading="lazy" />
             <span className="legacy-badge">
-              <img src="/images/trophy.png" alt="" className="art-icon" width="34" height="38" />
+              <span className="legacy-badge-icon" aria-hidden="true">
+                <Icon name="award" size={18} />
+              </span>
               <b>
                 {t.home.excellenceBadge}
                 <small>{t.home.excellenceSince}</small>
@@ -228,7 +290,9 @@ export function HomeView() {
           <div className="legacy-stats">
             {t.home.stats.map((st, i) => (
               <div key={st.label} className="card legacy-stat">
-                <img src={`/images/st-${['students', 'teachers', 'years', 'success'][i]}.png`} alt="" className="art-icon" width="54" height="44" loading="lazy" />
+                <span className={`stat-glyph tone-${i}`} aria-hidden="true">
+                  <Icon name={['users', 'gradCap', 'award', 'checkCircle'][i]} size={21} />
+                </span>
                 <b className="num">{st.value}</b>
                 <span>{st.label}</span>
               </div>
@@ -306,7 +370,7 @@ export function HomeView() {
           <div className="parents-cards">
             {[...quotes.slice(slide), ...quotes.slice(0, slide)].map((p) => (
               <figure key={p.name} className="card parent-card">
-                <ParentAvatar variant={p.i} />
+                <ParentAvatar variant={p.i} name={p.name} />
                 <div>
                   <blockquote>{p.quote}</blockquote>
                   <figcaption>
@@ -464,6 +528,175 @@ export function AcademicsView() {
   );
 }
 
+function ApplyForm() {
+  const { lang, showToast } = useApp();
+  const ur = lang === 'ur';
+  const empty = {
+    applicant_name: '',
+    guardian_name: '',
+    email: '',
+    phone: '',
+    section: 'Primary',
+    message: '',
+  };
+  const [form, setForm] = useState(empty);
+  const [errors, setErrors] = useState({});
+  const [status, setStatus] = useState('idle');
+
+  const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const nextErrors = {};
+    if (form.applicant_name.trim().length < 2) {
+      nextErrors.applicant_name = ur ? 'طالب علم کا نام درج کریں' : "Please enter the child's name.";
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      nextErrors.email = ur ? 'درست ای میل درج کریں' : 'Please enter a valid email.';
+    }
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    setStatus('saving');
+    try {
+      const res = await fetch('/api/admissions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'failed');
+      setStatus('done');
+      setForm(empty);
+      showToast(
+        ur
+          ? 'درخواست موصول ہو گئی! داخلہ ٹیم جلد رابطہ کرے گی۔'
+          : 'Application received! Our admissions team will contact you shortly.'
+      );
+    } catch {
+      setStatus('idle');
+      setErrors({ submit: ur ? 'درخواست نہیں بھیجی جا سکی، دوبارہ کوشش کریں۔' : 'Could not send the application. Please try again.' });
+    }
+  }
+
+  if (status === 'done') {
+    return (
+      <div className="admissions-success" role="status">
+        <span className="admissions-success-icon"><Icon name="checkCircle" size={26} /></span>
+        <div>
+          <strong>{ur ? 'شکریہ! درخواست موصول ہو گئی۔' : 'Thank you — your application is in.'}</strong>
+          <p>
+            {ur
+              ? 'ہماری داخلہ ٹیم دو کام کے دنوں میں آپ سے رابطہ کرے گی۔'
+              : 'Our admissions team will call you within two working days to schedule the visit.'}
+          </p>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStatus('idle')}>
+            {ur ? 'ایک اور درخواست' : 'Submit another application'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form className="admissions-form" onSubmit={handleSubmit} noValidate>
+      <div className="grid grid-2">
+        <div className="form-field">
+          <label className="field-label" htmlFor="apply-name">
+            {ur ? 'طالب علم کا نام' : "Child's full name"}
+          </label>
+          <input
+            id="apply-name"
+            className={`input ${errors.applicant_name ? 'input-error' : ''}`}
+            value={form.applicant_name}
+            onChange={setField('applicant_name')}
+            autoComplete="name"
+            placeholder={ur ? 'مثلاً احمد رضا' : 'e.g. Ahmad Raza'}
+          />
+          {errors.applicant_name && <p className="field-error">{errors.applicant_name}</p>}
+        </div>
+        <div className="form-field">
+          <label className="field-label" htmlFor="apply-guardian">
+            {ur ? 'والد / سرپرست کا نام' : 'Parent / guardian name'}
+          </label>
+          <input
+            id="apply-guardian"
+            className="input"
+            value={form.guardian_name}
+            onChange={setField('guardian_name')}
+            autoComplete="name"
+            placeholder={ur ? 'مثلاً محمد رضا' : 'e.g. Muhammad Raza'}
+          />
+        </div>
+        <div className="form-field">
+          <label className="field-label" htmlFor="apply-email">
+            {ur ? 'ای میل' : 'Email'}
+          </label>
+          <input
+            id="apply-email"
+            type="email"
+            className={`input ${errors.email ? 'input-error' : ''}`}
+            value={form.email}
+            onChange={setField('email')}
+            autoComplete="email"
+            placeholder="you@example.com"
+          />
+          {errors.email && <p className="field-error">{errors.email}</p>}
+        </div>
+        <div className="form-field">
+          <label className="field-label" htmlFor="apply-phone">
+            {ur ? 'فون نمبر' : 'Phone'}
+          </label>
+          <input
+            id="apply-phone"
+            className="input"
+            value={form.phone}
+            onChange={setField('phone')}
+            autoComplete="tel"
+            placeholder="+92 300 1234567"
+            dir="ltr"
+          />
+        </div>
+      </div>
+      <div className="form-field">
+        <label className="field-label" htmlFor="apply-section">
+          {ur ? 'درخواست کس سیکشن کے لیے ہے؟' : 'Applying for'}
+        </label>
+        <select id="apply-section" className="input" value={form.section} onChange={setField('section')}>
+          <option value="Primary">{ur ? 'پرائمری (پلے گروپ – جماعت 4)' : 'Primary (Play Group – Class 4)'}</option>
+          <option value="Middle">{ur ? 'مڈل (جماعت 5 – 8)' : 'Middle (Class 5 – 8)'}</option>
+          <option value="Secondary">{ur ? 'سیکنڈری (جماعت 9 – 10)' : 'Secondary (Class 9 – 10)'}</option>
+        </select>
+      </div>
+      <div className="form-field">
+        <label className="field-label" htmlFor="apply-message">
+          {ur ? 'کچھ اور بتانا چاہیں؟' : 'Anything else we should know?'}
+        </label>
+        <textarea
+          id="apply-message"
+          className="input"
+          rows={3}
+          value={form.message}
+          onChange={setField('message')}
+          placeholder={ur ? 'پچھلا اسکول، خصوصی ضروریات، یا سوال…' : 'Previous school, learning needs, or a question…'}
+        />
+      </div>
+      {errors.submit && <p className="field-error">{errors.submit}</p>}
+      <div className="admissions-form-actions">
+        <button type="submit" className="btn" disabled={status === 'saving'}>
+          {status === 'saving'
+            ? ur ? 'بھیجا جا رہا ہے…' : 'Sending…'
+            : ur ? 'درخواست جمع کریں' : 'Submit application'}
+          <Icon name="arrowRight" size={16} flipRtl />
+        </button>
+        <p className="admissions-form-note">
+          {ur ? 'آپ کی معلومات صرف داخلے کے عمل کے لیے استعمال ہوں گی۔' : 'Your details are used only for the admissions process.'}
+        </p>
+      </div>
+    </form>
+  );
+}
+
 export function AdmissionsView() {
   const { lang } = useApp();
   const ur = lang === 'ur';
@@ -491,10 +724,10 @@ export function AdmissionsView() {
         <h1>{ur ? 'ہماری تعلیمی فیملی کا حصہ بنیں' : 'Join Our Learning Family'}</h1>
         <p>{ur ? 'پلے گروپ تا جماعت دہم نئے سیشن کے داخلے جاری ہیں۔' : 'Admissions open for Play Group to Class 10.'}</p>
         <div style={{ marginTop: 18 }}>
-          <Link href="/register" className="btn">
+          <a href="#apply" className="btn">
             <span>{ur ? 'آن لائن درخواست دیں' : 'Apply Now'}</span>
             <Icon name="arrowRight" size={16} flipRtl />
-          </Link>
+          </a>
         </div>
       </div>
       <div className="grid grid-2">
@@ -529,11 +762,24 @@ export function AdmissionsView() {
           </div>
         </div>
       </div>
+
+      <div className="card admissions-form-card" id="apply">
+        <div className="admissions-form-head">
+          <span className="eyebrow">{ur ? 'آن لائن درخواست' : 'Online application'}</span>
+          <h2>{ur ? 'داخلے کے لیے درخواست دیں' : 'Apply for admission'}</h2>
+          <p>
+            {ur
+              ? 'فارم پُر کریں، ہماری داخلہ ٹیم دو کام کے دنوں میں رابطہ کرے گی۔'
+              : 'Fill in the form and our admissions team will call you within two working days.'}
+          </p>
+        </div>
+        <ApplyForm />
+      </div>
       <section className="section">
         <StatsRow />
       </section>
       <WhySection />
-      <CtaBand apply="/register" />
+      <CtaBand apply="/admissions#apply" />
     </div>
   );
 }

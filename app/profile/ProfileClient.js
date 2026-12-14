@@ -18,7 +18,7 @@ import { ROLE_HOME_ROUTES } from '../../lib/schoolData';
 
 export default function ProfileClient() {
   const router = useRouter();
-  const { lang, setLang, user, switchRole, rolePresets, logout, showToast } = useApp();
+  const { lang, setLang, user, switchRole, updateUser, rolePresets, logout, showToast } = useApp();
   const [notifOn, setNotifOn] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
   const [passOpen, setPassOpen] = useState(false);
@@ -34,7 +34,7 @@ export default function ProfileClient() {
   const handleProfileSave = (e) => {
     e.preventDefault();
     if (!displayName.trim()) return;
-    switchRole(user?.role || 'student-primary', displayName.trim());
+    updateUser({ name: displayName.trim() });
     setEditOpen(false);
     showToast(lang === 'ur' ? 'پروفائل اپ ڈیٹ ہو گئی!' : 'Profile details updated!');
   };

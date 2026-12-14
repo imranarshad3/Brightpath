@@ -1,10 +1,10 @@
-import LoginClient from './LoginClient';
+import { redirect } from 'next/navigation';
 
 export const metadata = {
-  title: 'Login — BrightPath School & LMS',
-  description: 'Sign in or switch between Admin, Principal, Accountant, Teacher, Student, and Parent portals.',
+  title: 'Sign in — BrightPath School & LMS',
+  description: 'Sign in to the BrightPath parent, student and staff portals.',
 };
 
 export default function LoginPage() {
-  return <LoginClient />;
+  redirect('/sign-in');
 }

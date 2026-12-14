@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { UserButton, useUser } from '@clerk/nextjs';
 import { useApp } from './AppProvider';
 import Icon from './Icons';
 import { ROLE_HOME_ROUTES } from '../lib/schoolData';
@@ -9,6 +10,7 @@ import { ROLE_HOME_ROUTES } from '../lib/schoolData';
 export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
+  const { isLoaded: authLoaded, isSignedIn } = useUser();
   const { lang, toggleLang, t, tr, user, notifications, markNotificationsRead, theme, toggleTheme } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [portalOpen, setPortalOpen] = useState(false);
@@ -67,13 +69,31 @@ export default function Header() {
   }, []);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
-  const activePortalHref = ROLE_HOME_ROUTES[user?.role] || '/login';
+  const portalHref = isSignedIn ? '/student/primary' : '/sign-in';
+  const activePortalHref = isSignedIn ? portalHref : ROLE_HOME_ROUTES[user?.role] || '/sign-in';
+  const ur = lang === 'ur';
+  const appRoutes = ['/admin', '/principal', '/accountant', '/teacher', '/parent', '/student', '/profile', '/login', '/register'];
+  const showTopbar = !appRoutes.some((r) => pathname?.startsWith(r));
 
   return (
     <header className="site-header">
       <a href="#main-content" className="skip-link">
         {t.skipToContent}
       </a>
+      {showTopbar && (
+        <div className="topbar">
+          <div className="topbar-inner">
+            <span className="topbar-note">
+              <Icon name="sparkles" size={13} />
+              {ur ? 'سیشن 2027 کے داخلے کھل گئے' : 'Admissions for Session 2027 are now open'}
+            </span>
+            <Link href="/admissions" className="topbar-link">
+              <span>{ur ? 'کیمپس ٹور بک کریں' : 'Book a campus tour'}</span>
+              <Icon name="arrowRight" size={13} flipRtl />
+            </Link>
+          </div>
+        </div>
+      )}
       <nav className="nav" aria-label="Primary navigation">
         <Link href="/" className="logo">
           <img src="/images/logo.png" alt="" className="logo-shield" width="52" height="58" />
@@ -105,20 +125,20 @@ export default function Header() {
               type="button"
               className={`nav-drop-btn ${portalOpen ? 'open' : ''}`}
               aria-expanded={portalOpen}
-              aria-haspopup="menu"
+              aria-haspopup="true"
               onClick={() => setPortalOpen((o) => !o)}
             >
               <span>{t.nav.portals}</span>
               <Icon name="chevronDown" size={14} />
             </button>
             {portalOpen && (
-              <div className="dropdown-menu card" role="menu">
+              <div className="dropdown-menu card" role="group" aria-label={t.nav.portals}>
                 {PORTAL_LINKS.map((p) => (
                   <Link
                     key={p.href}
                     href={p.href}
-                    role="menuitem"
                     className={`dropdown-item ${pathname === p.href ? 'active' : ''}`}
+                    onClick={() => setPortalOpen(false)}
                   >
                     <Icon name={p.icon} size={16} />
                     <span>{p.label}</span>
@@ -139,7 +159,9 @@ export default function Header() {
               router.push(q ? `/courses?q=${encodeURIComponent(q)}` : '/courses');
             }}
           >
-            <Icon name="search" size={15} />
+            <label htmlFor="nav-search-input" className="nav-search-icon" aria-hidden="true">
+              <Icon name="search" size={16} />
+            </label>
             <label htmlFor="nav-search-input" className="sr-only">
               {t.common.search}
             </label>
@@ -210,13 +232,19 @@ export default function Header() {
           </button>
 
           <Link
-            href={user?.authenticated ? activePortalHref : '/login'}
+            href={isSignedIn ? activePortalHref : '/sign-in'}
             className="btn login-btn"
-            aria-label={user?.authenticated ? t.nav.account : t.nav.login}
+            aria-label={isSignedIn ? t.nav.account : t.nav.login}
           >
             <Icon name="user" size={16} />
-            <span className="login-label">{user?.authenticated ? t.nav.account : t.nav.login}</span>
+            <span className="login-label">{isSignedIn ? t.nav.account : t.nav.login}</span>
           </Link>
+
+          {authLoaded && isSignedIn && (
+            <span className="header-user">
+              <UserButton afterSignOutUrl="/" />
+            </span>
+          )}
 
           <button
             type="button"
@@ -265,10 +293,19 @@ export default function Header() {
               </div>
             </div>
             <div className="mobile-drawer-actions">
-              <Link href="/login" className="btn btn-block">
+              <Link
+                href={isSignedIn ? activePortalHref : '/sign-in'}
+                className="btn btn-block"
+              >
                 <Icon name="user" size={16} />
-                <span>{t.nav.login}</span>
+                <span>{isSignedIn ? t.nav.account : t.nav.login}</span>
               </Link>
+              {authLoaded && isSignedIn && (
+                <div className="mobile-user">
+                  <UserButton afterSignOutUrl="/" />
+                  <span>{t.nav.account}</span>
+                </div>
+              )}
             </div>
           </div>
         </div>
