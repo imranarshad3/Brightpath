@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useApp } from './AppProvider';
-import { Card, Table, Badge, Button, FormField, Input, Select, Modal } from './ui';
+import { Card, Table, Badge, Button, FilterChips, FormField, Input, Select, Modal } from './ui';
 import Icon from './Icons';
 
 export default function AdmissionWorkflow() {
@@ -33,7 +33,7 @@ export default function AdmissionWorkflow() {
   const statusOptions = [
     { value: 'New', label: lang === 'ur' ? 'نئی' : 'New' },
     { value: 'Contacted', label: lang === 'ur' ? 'رابطہ ہو گیا ہے' : 'Contacted' },
-    { value: 'Enrolled', label: lang === 'ur' : 'داخلے ho gaye' : 'Enrolled' },
+    { value: 'Enrolled', label: lang === 'ur' ? 'داخلے ho gaye' : 'Enrolled' },
     { value: 'Declined', label: lang === 'ur' ? 'مسترد' : 'Declined' },
   ];
 
@@ -41,7 +41,7 @@ export default function AdmissionWorkflow() {
     <div className="admission-workflow-page">
       <div className="page-head">
         <h1>{lang === 'ur' ? 'داخلے کا عمل' : 'Admission Workflow'}</h1>
-        <p>{lang === 'ur' ? 'نelerinside سیشن کے اندراج Faize' : 'Manage new admission applications from inquiry to enrollment'}</p>
+        <p>{lang === 'ur' ? 'نئے سیشن کے اندراج کا انتظام' : 'Manage new admission applications from inquiry to enrollment'}</p>
       </div>
 
       <div className="stat-row">
@@ -76,7 +76,7 @@ export default function AdmissionWorkflow() {
         ) : (
           <Table
             columns={[
-              { key: 'applicant_name', label: lang === 'ur' : 'درخواست گزار' : 'Applicant' },
+              { key: 'applicant_name', label: lang === 'ur' ? 'درخواست گزار' : 'Applicant' },
               { key: 'guardian_name', label: lang === 'ur' ? 'والي' : 'Guardian' },
               { key: 'email', label: 'Email' },
               { key: 'phone', label: 'Phone' },

@@ -1,25 +1,31 @@
-import { getCurrentProfile } from '../../../lib/auth';
-import { supabaseAdmin } from '../../../lib/supabase/admin';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import AcademicCalendar from '@/components/AcademicCalendar';
 
-export async function getServerProps() {
-  const profile = await getCurrentProfile();
+export const dynamic = 'force-dynamic';
+
+export const metadata = {
+  title: 'Academic Calendar — BrightPath School & LMS',
+  description: 'Term dates, examinations, holidays and school events for the 2026 session.',
+};
+
+export default async function CalendarPage() {
   let events = [];
-  if (profile) {
+
+  try {
     const db = supabaseAdmin();
     const { data } = await db
       .from('academic_events')
       .select('*')
       .order('event_date', { ascending: true });
     events = data || [];
+  } catch (err) {
+    // The demo calendar still renders if Supabase is unreachable.
+    console.error('GET /calendar', err);
   }
-  return { props: { profile, events } };
-}
 
-export default function CalendarPage({ profile, events }) {
   return (
     <div className="container page">
-      <h1>Academic Calendar</h1>
-      <p>View and manage school events, exams, holidays, and important dates.</p>
+      <AcademicCalendar initialEvents={events} />
     </div>
   );
 }

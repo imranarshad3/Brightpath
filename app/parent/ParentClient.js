@@ -5,17 +5,17 @@ import { useApp } from '../../components/AppProvider';
 import DashboardLayout from '../../components/DashboardLayout';
 import Icon from '../../components/Icons';
 import { ParentAvatar } from '../../components/Illustrations';
+import { PortalHero, Panel, PortalRow, ProgressList, PortalNote, StatTile } from '../../components/Portal';
 import {
   Badge,
   Button,
-  Card,
-  FilterChips,
   FormField,
   Modal,
   ProgressRing,
   Table,
   Textarea,
 } from '../../components/ui';
+import { useProfile } from '../../lib/useProfile';
 
 // Rashid Raza's two children (matches the Parent role preset and seeded student records).
 const CHILDREN = [
@@ -25,23 +25,28 @@ const CHILDREN = [
 
 export default function ParentClient() {
   const { lang, tr, students, fees, recordFeePayment, results, homework, notices, showToast } = useApp();
+  const { profile } = useProfile();
   const [selectedChildId, setSelectedChildId] = useState('STU-1001');
   const [tab, setTab] = useState('overview');
   const [msgOpen, setMsgOpen] = useState(false);
   const [msgText, setMsgText] = useState('');
 
+  const ur = lang === 'ur';
   const childMeta = CHILDREN.find((c) => c.id === selectedChildId) || CHILDREN[0];
   const studentRec = students.find((s) => s.id === selectedChildId) || { attendancePct: 94, avgMarks: 91 };
   const childFee = fees.find((f) => f.studentName === childMeta.name);
   const childResults = results.filter((r) => r.studentName === childMeta.name);
   const childHomework = homework.filter((h) => h.section === childMeta.section);
+  const pendingHomework = childHomework.filter((h) => h.status !== 'Submitted').length;
+  const guardianName = profile?.full_name || 'Rashid Raza';
+  const firstName = guardianName.split(' ')[0];
 
   const NAV_ITEMS = [
-    { key: 'overview', icon: 'home', label: lang === 'ur' ? 'والدین ڈیش بورڈ' : 'Parent Home' },
-    { key: 'academics', icon: 'chart', label: lang === 'ur' ? 'نتائج اور حاضری' : 'Progress & Marks' },
-    { key: 'fees', icon: 'wallet', label: lang === 'ur' ? 'فیس و چالان' : 'Fees & Challans' },
-    { key: 'notices', icon: 'bell', label: lang === 'ur' ? 'اسکول اعلانات' : 'School Notices' },
-    { key: 'settings', icon: 'settings', externalHref: '/profile', label: lang === 'ur' ? 'ترتیبات' : 'Settings' },
+    { key: 'overview', icon: 'home', label: ur ? 'والدین ڈیش بورڈ' : 'Parent Home' },
+    { key: 'academics', icon: 'chart', label: ur ? 'نتائج اور حاضری' : 'Progress & Marks' },
+    { key: 'fees', icon: 'wallet', label: ur ? 'فیس و چالان' : 'Fees & Challans' },
+    { key: 'notices', icon: 'bell', label: ur ? 'اسکول اعلانات' : 'School Notices' },
+    { key: 'settings', icon: 'settings', externalHref: '/profile', label: ur ? 'ترتیبات' : 'Settings' },
   ];
 
   const sendMessage = (e) => {
@@ -49,130 +54,220 @@ export default function ParentClient() {
     if (!msgText.trim()) return;
     setMsgOpen(false);
     setMsgText('');
-    showToast(
-      lang === 'ur'
-        ? `${childMeta.teacher} کو پیغام بھیج دیا گیا!`
-        : `Message delivered to ${childMeta.teacher}!`
-    );
+    showToast(ur ? `${childMeta.teacher} کو پیغام بھیج دیا گیا!` : `Message delivered to ${childMeta.teacher}!`);
   };
+
+  const progressItems = (childResults.length ? childResults : [
+    { subject: 'Mathematics', marks: 92, total: 100 },
+    { subject: 'Science', marks: 88, total: 100 },
+    { subject: 'English', marks: 85, total: 100 },
+  ]).slice(0, 4).map((r) => ({
+    label: r.subject,
+    pct: Math.round((Number(r.marks) / Number(r.total || 100)) * 100),
+  }));
 
   return (
     <DashboardLayout
       items={NAV_ITEMS}
       activeKey={tab}
       onSelect={setTab}
-      who="Rashid Raza"
-      roleLabel={lang === 'ur' ? 'سرپرست / والدین' : 'Parent Account'}
+      who={guardianName}
+      roleLabel={ur ? 'سرپرست / والدین' : 'Parent Account'}
       avatarTone="blue"
     >
-      <div className="dash-hero">
-        <h1>{lang === 'ur' ? 'خوش آمدید، والدین!' : 'Welcome, Parent!'}</h1>
-        <p>{lang === 'ur' ? 'اپنے بچے کی پیش رفت سے جڑے رہیں۔' : "Stay connected with your child's progress."}</p>
-        <FilterChips
-          items={CHILDREN.map((c) => ({ value: c.id, label: c.name.split(' ')[0] }))}
-          active={selectedChildId}
-          onSelect={setSelectedChildId}
-          ariaLabel="Select child profile"
-        />
-        <div className="hero-family" aria-hidden="true">
+      <PortalHero
+        eyebrow={ur ? 'والدین پورٹل · سیشن 2026' : 'Parent portal · Session 2026'}
+        title={ur ? `خوش آمدید، ${firstName}!` : `Assalam o Alaikum, ${firstName}`}
+        subtitle={
+          ur
+            ? 'اپنے بچے کی تعلیم، حاضری اور فیس کی ہر تفصیل ایک جگہ دیکھیں۔'
+            : "A calm, complete view of your child's learning, attendance and fees."
+        }
+        actions={
+          <>
+            <Button onClick={() => setMsgOpen(true)}>
+              <Icon name="mail" size={16} />
+              {ur ? 'استاد کو پیغام' : 'Message Teacher'}
+            </Button>
+            <Link href="/fees" className="btn btn-ghost">
+              {ur ? 'فیس ڈیسک' : 'Fee Desk'}
+              <Icon name="arrowRight" size={15} flipRtl />
+            </Link>
+          </>
+        }
+      >
+        <div className="ph-meta">
+          <span className="ph-chip gold">
+            <Icon name="users" size={14} /> {ur ? '2 بچے' : '2 children'}
+          </span>
+          {CHILDREN.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className={`ph-chip ph-chip-btn ${selectedChildId === c.id ? 'active' : ''}`}
+              aria-pressed={selectedChildId === c.id}
+              onClick={() => setSelectedChildId(c.id)}
+            >
+              <b>{c.name.split(' ')[0]}</b>
+              <span>{c.className}</span>
+            </button>
+          ))}
+        </div>
+        <div className="ph-family" aria-hidden="true">
           <ParentAvatar variant={1} />
           <ParentAvatar variant={0} />
         </div>
-      </div>
+      </PortalHero>
 
-      <div className="grid grid-3" style={{ marginBottom: 20 }}>
-        <Card className="mini-stat">
-          <small>{lang === 'ur' ? 'فیس اسٹیٹس' : 'Fee Status'}</small>
-          <b className={childFee?.status === 'Paid' ? 'up' : 'down'}>
-            <Icon name={childFee?.status === 'Paid' ? 'checkCircle' : 'alertTriangle'} size={22} /> {childFee?.status || 'Paid'}
-          </b>
-          <span>{lang === 'ur' ? 'اگلی تاریخ: جنوری 2027' : 'Next Due: Jan 2027'}</span>
+      <div className="portal-stats">
+        <StatTile
+          tone={childFee?.status === 'Paid' ? 'green' : 'rose'}
+          icon="wallet"
+          label={ur ? 'فیس اسٹیٹس' : 'Fee status'}
+          value={childFee?.status || 'Paid'}
+          note={ur ? 'اگلی تاریخ: جنوری 2027' : 'Next due: Jan 2027'}
+        >
           <button type="button" className="text-link" onClick={() => setTab('fees')}>
-            {lang === 'ur' ? 'تفصیل دیکھیں' : 'View Details'} →
+            {ur ? 'تفصیل دیکھیں' : 'View details'} →
           </button>
-        </Card>
-        <Card className="mini-stat">
-          <small>{lang === 'ur' ? 'حاضری' : 'Attendance'}</small>
-          <ProgressRing value={studentRec.attendancePct} size={84} label="Attendance" />
-        </Card>
-        <Card className="mini-stat">
-          <small>{lang === 'ur' ? 'تازہ نتیجہ' : 'Latest Result'}</small>
-          <b><Icon name="award" size={24} /> {childResults[0]?.grade || 'A+'}</b>
-          <span>{childResults[0]?.subject || 'Maths'}</span>
-        </Card>
+        </StatTile>
+        <StatTile
+          tone="blue"
+          icon="clock"
+          label={ur ? 'حاضری' : 'Attendance'}
+          note={`${childMeta.className} · ${childMeta.section}`}
+        >
+          <ProgressRing value={studentRec.attendancePct} size={78} label="Attendance" />
+        </StatTile>
+        <StatTile
+          tone="gold"
+          icon="award"
+          label={ur ? 'تازہ نتیجہ' : 'Latest result'}
+          value={childResults[0]?.grade || 'A+'}
+          note={childResults[0]?.subject || 'Mathematics'}
+        />
+        <StatTile
+          tone="purple"
+          icon="book"
+          label={ur ? 'باقی ہوم ورک' : 'Homework due'}
+          value={pendingHomework}
+          note={ur ? 'اس ہفتے کی اسائنمنٹس' : 'Tasks this week'}
+        />
       </div>
 
       {tab === 'overview' && (
-        <div className="grid grid-2">
-          <Card>
-            <div className="card-head">
-              <h3>{lang === 'ur' ? 'اعلانات' : 'Notices'}</h3>
+        <div className="portal-split wide-left">
+          <div>
+          <Panel
+            eyebrow={ur ? 'تازہ ترین' : 'Latest'}
+            title={ur ? 'اسکول اعلانات' : 'School notices'}
+            action={
               <button type="button" className="text-link" onClick={() => setTab('notices')}>
-                {lang === 'ur' ? 'سب دیکھیں' : 'See All'} →
+                {ur ? 'سب دیکھیں' : 'See all'} →
               </button>
-            </div>
-            <div className="list-stack">
+            }
+          >
+            <div className="portal-list">
               {notices.slice(0, 3).map((n) => (
-                <div key={n.id} className="row-item">
-                  <div>
-                    <strong>{tr(n.title)}</strong>
-                    <small>{n.date}</small>
-                  </div>
-                </div>
+                <PortalRow
+                  key={n.id}
+                  mark={tr(n.title).charAt(0)}
+                  title={tr(n.title)}
+                  meta={
+                    <>
+                      <span>{n.date}</span>
+                      <Badge tone="purple">{tr(n.categoryLabel)}</Badge>
+                    </>
+                  }
+                />
               ))}
             </div>
-            <Button size="sm" style={{ marginTop: 14 }} onClick={() => setMsgOpen(true)}>
-              <Icon name="mail" size={16} />
-              {lang === 'ur' ? 'استاد کو پیغام' : 'Message Teacher'}
-            </Button>
-          </Card>
+            <div style={{ marginTop: 16 }}>
+              <Button variant="ghost" size="sm" onClick={() => setMsgOpen(true)}>
+                <Icon name="mail" size={15} />
+                {ur ? 'استاد کو پیغام بھیجیں' : 'Message the class teacher'}
+              </Button>
+            </div>
+          </Panel>
 
-          <Card>
-            <div className="card-head">
-              <h3>{lang === 'ur' ? 'فیس چالان اور ہوم ورک' : 'Fee Status & Homework'}</h3>
-              {childFee && (
-                <Badge tone={childFee.status === 'Paid' ? 'green' : 'amber'}>{childFee.status}</Badge>
-              )}
-            </div>
-            {childFee && (
-              <div className="row-item" style={{ marginBottom: 14 }}>
-                <div>
-                  <strong>{childFee.month} ({childFee.id})</strong>
-                  <small className="num">Rs. {childFee.amount.toLocaleString()} • {childFee.date}</small>
-                </div>
-                {childFee.status === 'Paid' ? (
-                  <Link href="/fees" className="btn btn-ghost btn-sm">Receipt</Link>
-                ) : (
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      recordFeePayment(childFee.id, 'Parent Portal');
-                      showToast(`Fee Paid for ${childMeta.name}`);
-                    }}
-                  >
-                    Pay Now
-                  </Button>
-                )}
-              </div>
-            )}
-            <div className="list-stack">
-              {childHomework.map((hw) => (
-                <div key={hw.id} className="row-item">
-                  <div>
-                    <strong>{hw.subject}</strong>
-                    <small>{tr(hw.title)}</small>
-                  </div>
-                  <Badge tone={hw.status === 'Submitted' ? 'green' : 'amber'}>{hw.status}</Badge>
-                </div>
+          <Panel
+            eyebrow={ur ? 'امتحانی ریکارڈ' : 'Examinations'}
+            title={ur ? 'حالیہ نتائج' : 'Recent results'}
+            action={<Badge tone="purple">{childMeta.className}</Badge>}
+          >
+            <div className="portal-list">
+              {(childResults.length ? childResults : [
+                { id: 'r1', subject: 'Mathematics', term: 'Final Term', marks: 92, total: 100, grade: 'A+' },
+                { id: 'r2', subject: 'Science', term: 'Final Term', marks: 88, total: 100, grade: 'A' },
+                { id: 'r3', subject: 'English', term: 'Final Term', marks: 85, total: 100, grade: 'A' },
+              ]).slice(0, 4).map((r) => (
+                <PortalRow
+                  key={r.id}
+                  mark={r.subject.charAt(0)}
+                  markTone="gold"
+                  title={`${r.subject} — ${r.term}`}
+                  meta={<span>{ur ? 'حاصل کردہ' : 'Scored'} {r.marks}/{r.total}</span>}
+                  action={<Badge tone="green">{r.grade}</Badge>}
+                />
               ))}
             </div>
-          </Card>
+          </Panel>
+          </div>
+
+          <div>
+            <Panel
+              eyebrow={ur ? 'اس ہفتے' : 'This week'}
+              title={ur ? 'ہوم ورک' : 'Homework'}
+              action={
+                <Badge tone={pendingHomework ? 'amber' : 'green'}>
+                  {pendingHomework ? `${pendingHomework} ${ur ? 'باقی' : 'pending'}` : ur ? 'مکمل' : 'All done'}
+                </Badge>
+              }
+            >
+              <div className="portal-list">
+                {childHomework.slice(0, 4).map((hw) => (
+                  <PortalRow
+                    key={hw.id}
+                    mark={hw.subject.charAt(0)}
+                    markTone={hw.status === 'Submitted' ? 'green' : 'gold'}
+                    title={`${hw.subject} · ${tr(hw.title)}`}
+                    meta={<span>{ur ? 'آخری تاریخ' : 'Due'} {hw.due}</span>}
+                    action={
+                      <Badge tone={hw.status === 'Submitted' ? 'green' : 'amber'}>{hw.status}</Badge>
+                    }
+                  />
+                ))}
+              </div>
+            </Panel>
+
+            <Panel eyebrow={ur ? 'پیش رفت' : 'Progress'} title={ur ? 'مضامین کی کارکردگی' : 'Subject snapshot'}>
+              <ProgressList items={progressItems} />
+              <div style={{ marginTop: 16 }}>
+                <PortalNote
+                  icon="sparkles"
+                  title={ur ? 'اچھی کارکردگی جاری رکھیں' : 'A strong term so far'}
+                >
+                  {ur
+                    ? 'ریاضی اور سائنس میں مسلسل بہتری — روزانہ 20 منٹ کی مشق جاری رکھیں۔'
+                    : 'Mathematics and Science are trending up — 20 minutes of daily practice keeps it going.'}
+                </PortalNote>
+              </div>
+            </Panel>
+          </div>
         </div>
       )}
 
       {tab === 'academics' && (
-        <Card>
-          <h3 style={{ marginBottom: 14 }}>{childMeta.name} — {lang === 'ur' ? 'تفصیلی امتحانی ریکارڈ' : 'Detailed Term Results'}</h3>
+        <Panel
+          eyebrow={ur ? 'امتحانی ریکارڈ' : 'Examinations'}
+          title={`${childMeta.name} — ${ur ? 'تفصیلی نتائج' : 'Detailed term results'}`}
+          action={<Badge tone="purple">{childMeta.className}</Badge>}
+        >
+          <div className="portal-stats" style={{ marginTop: 0 }}>
+            <StatTile icon="chart" label={ur ? 'اوسط نمبر' : 'Average'} value={`${studentRec.avgMarks || 91}%`} tone="blue" />
+            <StatTile icon="award" label={ur ? 'بہترین مضمون' : 'Best subject'} value={childResults[0]?.subject || 'Maths'} tone="gold" />
+            <StatTile icon="checkCircle" label={ur ? 'حاضری' : 'Attendance'} value={`${studentRec.attendancePct}%`} tone="green" />
+          </div>
           <Table
             columns={[
               { key: 'subject', label: 'Subject' },
@@ -182,15 +277,15 @@ export default function ParentClient() {
             ]}
             rows={childResults}
           />
-        </Card>
+        </Panel>
       )}
 
       {tab === 'fees' && (
-        <Card>
-          <div className="card-head">
-            <h3>{lang === 'ur' ? 'فیس ریکارڈ' : 'Children Fee Vouchers'}</h3>
-            <Link href="/fees" className="btn btn-sm">Open Full Fee Desk</Link>
-          </div>
+        <Panel
+          eyebrow={ur ? 'مالیات' : 'Finance'}
+          title={ur ? 'بچوں کے فیس واؤچرز' : 'Children fee vouchers'}
+          action={<Link href="/fees" className="btn btn-sm">Open full fee desk</Link>}
+        >
           <Table
             columns={[
               { key: 'id', label: 'Invoice' },
@@ -201,25 +296,51 @@ export default function ParentClient() {
             ]}
             rows={fees.filter((f) => CHILDREN.some((c) => c.name === f.studentName))}
           />
-        </Card>
+          {childFee && childFee.status !== 'Paid' && (
+            <div style={{ marginTop: 16 }}>
+              <Button
+                onClick={() => {
+                  recordFeePayment(childFee.id, 'Parent Portal');
+                  showToast(`Fee paid for ${childMeta.name}`);
+                }}
+              >
+                <Icon name="wallet" size={16} /> Pay {childFee.month} challan
+              </Button>
+            </div>
+          )}
+        </Panel>
       )}
 
       {tab === 'notices' && (
-        <Card>
-          <h3 style={{ marginBottom: 14 }}>{lang === 'ur' ? 'اسکول اعلانات' : 'Official School Notices'}</h3>
-          <div className="list-stack">
+        <Panel
+          eyebrow={ur ? 'اعلانات' : 'Announcements'}
+          title={ur ? 'سرکاری اسکول اعلانات' : 'Official school notices'}
+        >
+          <div className="portal-list">
             {notices.map((n) => (
-              <div key={n.id} className="notice">
-                <div>
-                  <strong>{tr(n.title)}</strong>
-                  <p style={{ fontSize: '0.88rem', marginTop: 4 }}>{tr(n.body)}</p>
-                  <small>{n.date}</small>
+              <div key={n.id} className="portal-row" style={{ alignItems: 'flex-start' }}>
+                <span className="pr-mark gold" aria-hidden="true">{tr(n.categoryLabel).charAt(0)}</span>
+                <div className="pr-body">
+                  <span className="pr-title">{tr(n.title)}</span>
+                  <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: '0.84rem' }}>{tr(n.body)}</p>
+                  <span className="pr-meta">{n.date}</span>
                 </div>
                 <Badge tone="purple">{tr(n.categoryLabel)}</Badge>
               </div>
             ))}
           </div>
-        </Card>
+        </Panel>
+      )}
+
+      {tab === 'settings' && (
+        <Panel eyebrow={ur ? 'اکاؤنٹ' : 'Account'} title={ur ? 'پروفائل اور ترتیبات' : 'Profile & settings'}>
+          <p style={{ color: 'var(--muted)', marginTop: 0 }}>
+            {ur
+              ? 'اپنا نام، تصویر اور رابطے کی تفصیلات اپنے پروفائل میں تبدیل کریں۔'
+              : 'Update your name, photo and contact details from your profile.'}
+          </p>
+          <Link href="/profile" className="btn">Open profile <Icon name="arrowRight" size={15} flipRtl /></Link>
+        </Panel>
       )}
 
       <Modal open={msgOpen} onClose={() => setMsgOpen(false)} title={`Message ${childMeta.teacher}`}>

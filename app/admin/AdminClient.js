@@ -21,7 +21,7 @@ import {
   Select,
   Table,
 } from '../../components/ui';
-import { EXAM_SCHEDULE_SECONDARY, ROLE_PERMISSIONS } from '../../lib/schoolData';
+import { EXAM_SCHEDULE_SECONDARY, ROLE_PERMISSIONS } from '@/lib/schoolData';
 
 const WEEK_DATA = [
   { label: 'Mon', primary: 94, secondary: 6 },

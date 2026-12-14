@@ -5,7 +5,7 @@ import DashboardLayout from '../../components/DashboardLayout';
 import Icon from '../../components/Icons';
 import StatCard from '../../components/StatCard';
 import NoticesCard from '../../components/NoticesCard';
-import { EXAM_SCHEDULE_SECONDARY } from '../../lib/schoolData';
+import { EXAM_SCHEDULE_SECONDARY } from '@/lib/schoolData';
 import {
   Badge,
   BarChart,

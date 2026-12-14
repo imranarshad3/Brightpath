@@ -5,7 +5,7 @@ import { useApp } from '../../../components/AppProvider';
 import Icon from '../../../components/Icons';
 import { SubjectArtwork } from '../../../components/Illustrations';
 import { Badge, Button, Card, Modal, ProgressBar } from '../../../components/ui';
-import { COURSES } from '../../../lib/schoolData';
+import { COURSES } from '@/lib/schoolData';
 
 export default function CourseDetailClient({ slug }) {
   const { lang, tr, showToast } = useApp();

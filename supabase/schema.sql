@@ -231,3 +231,114 @@ create policy "public read classes"  on public.classes  for select using (true);
 
 drop policy if exists "public create admission" on public.admissions;
 create policy "public create admission" on public.admissions for insert with check (true);
+
+-- ---------------------------------------------------------------------------
+-- Portal feature tables (notifications, quizzes, fee receipts, calendar)
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.notifications (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references public.profiles(id) on delete cascade,
+  title      text not null,
+  title_ur   text,
+  body       text,
+  body_ur    text,
+  type       text not null default 'info',
+  related_id text,
+  read       boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notifications_user_idx
+  on public.notifications (user_id, created_at desc);
+
+create table if not exists public.quiz_attempts (
+  id              uuid primary key default gen_random_uuid(),
+  student_id      uuid not null references public.profiles(id) on delete cascade,
+  section         text not null,
+  score           int  not null default 0,
+  total_questions int  not null default 0,
+  correct         int  not null default 0,
+  time_taken      int  not null default 0,
+  answers         jsonb not null default '{}'::jsonb,
+  created_at      timestamptz not null default now()
+);
+
+create index if not exists quiz_attempts_student_idx
+  on public.quiz_attempts (student_id, created_at desc);
+
+create table if not exists public.fee_transactions (
+  id         uuid primary key default gen_random_uuid(),
+  fee_id     uuid references public.fees(id) on delete set null,
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  amount     numeric(12,2) not null,
+  method     text not null default 'Cash',
+  reference  text,
+  status     text not null default 'Completed',
+  paid_at    timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists fee_transactions_student_idx
+  on public.fee_transactions (student_id, created_at desc);
+
+create table if not exists public.file_uploads (
+  id          uuid primary key default gen_random_uuid(),
+  student_id  uuid not null references public.profiles(id) on delete cascade,
+  homework_id uuid references public.homework(id) on delete set null,
+  file_name   text not null,
+  file_path   text not null unique,
+  file_size   bigint,
+  mime_type   text,
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists public.academic_events (
+  id             uuid primary key default gen_random_uuid(),
+  title          text not null,
+  title_ur       text,
+  description    text,
+  description_ur text,
+  event_date     date not null,
+  start_time     time,
+  end_time       time,
+  category       text not null default 'general',
+  section        text not null default 'All',
+  created_at     timestamptz not null default now()
+);
+
+create index if not exists academic_events_date_idx
+  on public.academic_events (event_date);
+
+alter table public.notifications     enable row level security;
+alter table public.quiz_attempts     enable row level security;
+alter table public.fee_transactions  enable row level security;
+alter table public.file_uploads      enable row level security;
+alter table public.academic_events   enable row level security;
+
+drop policy if exists "public read academic events" on public.academic_events;
+create policy "public read academic events" on public.academic_events for select using (true);
+
+grant usage on schema public to anon, authenticated;
+grant select on public.academic_events to anon, authenticated;
+grant all on public.notifications, public.quiz_attempts, public.fee_transactions,
+             public.file_uploads, public.academic_events to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Seeded academic calendar (idempotent)
+-- ---------------------------------------------------------------------------
+
+create unique index if not exists academic_events_title_date_key
+  on public.academic_events (title, event_date);
+
+insert into public.academic_events
+  (title, title_ur, description, event_date, start_time, end_time, category, section)
+values
+  ('Parent-Teacher Meeting (PTM)', 'والدین اور اساتذہ کی ملاقات', 'Review mid-term progress and attendance reports', '2026-12-12', '09:00', '13:30', 'ptm', 'All'),
+  ('Annual Examinations 2026 Begin', 'سالانہ امتحانات 2026 شروع', 'Final term exams for Play Group to Class 10', '2026-12-18', '09:00', '12:00', 'exam', 'All'),
+  ('Winter Vacation', 'موسمِ سرما کی تعطیلات', 'School closed from Dec 24 to Jan 4', '2026-12-24', '00:00', '23:59', 'holiday', 'All'),
+  ('Science & Robotics Exhibition', 'سائنس اور روبوٹکس نمائش', 'Inter-school STEM Fair participation', '2026-11-20', '10:00', '15:00', 'event', 'All'),
+  ('Fee Submission Deadline', 'فیس جمع کرانے کی آخری تاریخ', 'December fee challan due date', '2026-12-10', '16:00', '16:00', 'general', 'All'),
+  ('Annual Sports Day', 'سالانہ کھیلوں کا دن', 'Track and field finals at the main ground', '2027-01-16', '08:30', '14:00', 'sports', 'All'),
+  ('Result Announcement', 'نتائج کا اعلان', 'Term results published to student and parent portals', '2027-01-08', '10:00', '11:00', 'exam', 'All')
+on conflict (title, event_date) do nothing;

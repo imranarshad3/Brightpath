@@ -26,7 +26,7 @@ const CATEGORY_COLORS = {
   general: 'neutral',
 };
 
-export default function AcademicCalendar() {
+export default function AcademicCalendar({ initialEvents = [] }) {
   const { lang, tr } = useApp();
   const [view, setView] = useState('month'); // month | list
   const [month, setMonth] = useState(new Date().getMonth());
@@ -82,7 +82,7 @@ export default function AcademicCalendar() {
     },
     {
       id: 'EV-5',
-      title: lang === 'ur' : 'فیس جمع کرانے کی آخری تاریخ' : 'Fee Submission Deadline',
+      title: lang === 'ur' ? 'فیس جمع کرانے کی آخری تاریخ' : 'Fee Submission Deadline',
       title_ur: 'فیس جمع کرانے کی آخری تاریخ',
       description: 'December fee challan due date',
       event_date: '2026-12-10',
@@ -94,8 +94,10 @@ export default function AcademicCalendar() {
   ];
 
   useEffect(() => {
-    setEvents(DEMO_EVENTS);
-  }, [lang]);
+    setEvents(initialEvents.length > 0 ? initialEvents : DEMO_EVENTS);
+    // Demo fallback is rebuilt from the active language; the DB list is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, initialEvents]);
 
   const filteredEvents = events.filter((e) => filter === 'All' || e.section === filter || e.category === filter);
 

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getMyNotifications, markNotificationsRead, markAllNotificationsRead, getUnreadNotificationCount } from '../../../lib/notifications';
+import { getMyNotifications, markNotificationsRead, markAllNotificationsRead, getUnreadNotificationCount } from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
 

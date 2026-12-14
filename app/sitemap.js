@@ -1,4 +1,4 @@
-import { COURSES } from '../lib/schoolData';
+import { COURSES } from '@/lib/schoolData';
 
 const BASE_URL = 'https://brightpath.edu.pk';
 

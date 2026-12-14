@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { getCurrentProfile } from '../../../../lib/auth';
-import { supabaseAdmin } from '../../../../lib/supabase/admin';
+import { getCurrentProfile } from '@/lib/auth';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import { createNotification } from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,19 +59,15 @@ export async function POST(request) {
 
     if (error) throw error;
 
-    // Create notification for student
-    await fetch(`${process.env.NEXT_PUBLIC_SITE_URL || ''}/api/notifications`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userId: profile.id,
-        title: `Quiz Completed — ${section}`,
-        titleUr: `${section} سیکشن کوئز مکمل`,
-        body: `You scored ${score}% on the ${section} quiz.`,
-        bodyUr: `${section} کوئز میں آپ کے نمبر ${score}%`,
-        type: 'success',
-      }),
-    }).catch(() => {}); // Non-critical
+    // Create notification for the student (non-critical).
+    await createNotification({
+      userId: profile.id,
+      title: `Quiz Completed — ${section}`,
+      titleUr: `${section} سیکشن کوئز مکمل`,
+      body: `You scored ${score}% on the ${section} quiz.`,
+      bodyUr: `${section} کوئز میں آپ کے نمبر ${score}%`,
+      type: 'success',
+    }).catch(() => {});
 
     return NextResponse.json({ attempt: data }, { status: 201 });
   } catch (err) {

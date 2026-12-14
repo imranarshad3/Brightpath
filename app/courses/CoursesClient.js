@@ -5,7 +5,7 @@ import { useApp } from '../../components/AppProvider';
 import CourseCard from '../../components/CourseCard';
 import { CtaBand } from '../../components/PublicPages';
 import { Button, EmptyState, FilterChips, SearchBar } from '../../components/ui';
-import { COURSES } from '../../lib/schoolData';
+import { COURSES } from '@/lib/schoolData';
 
 export default function CoursesClient() {
   const { lang, tr } = useApp();

@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import CourseDetailClient from './CourseDetailClient';
-import { pickText } from '../../../lib/i18n';
-import { COURSES } from '../../../lib/schoolData';
+import { pickText } from '@/lib/i18n';
+import { COURSES } from '@/lib/schoolData';
 
 export function generateStaticParams() {
   return COURSES.map((c) => ({ subject: c.slug }));

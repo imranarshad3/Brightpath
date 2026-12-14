@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
 import { Button, Card, FormField, Input, Select, Tabs } from '../../components/ui';
-import { ROLE_HOME_ROUTES } from '../../lib/schoolData';
+import { ROLE_HOME_ROUTES } from '@/lib/schoolData';
 
 export default function RegisterClient() {
   const router = useRouter();

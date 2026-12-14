@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
 import { Badge, Button, Card, Tabs } from '../../components/ui';
-import { QUIZ_BANK } from '../../lib/schoolData';
+import { QUIZ_BANK } from '@/lib/schoolData';
 
 export default function QuizClient() {
   const { lang, tr, showToast } = useApp();

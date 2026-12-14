@@ -6,7 +6,7 @@ import Icon from '../../../components/Icons';
 import { ProgramKid } from '../../../components/Illustrations';
 import StudentSidebar from '../../../components/StudentSidebar';
 import { Badge, BarChart, Button, Card, Modal, ProgressRing, Table, Tabs } from '../../../components/ui';
-import { EXAM_SCHEDULE_SECONDARY } from '../../../lib/schoolData';
+import { EXAM_SCHEDULE_SECONDARY } from '@/lib/schoolData';
 
 const QUICK = [
   { href: '/courses', icon: 'video', en: 'Live Lectures', sub: 'Join Now', ur: 'لائیو لیکچرز', subUr: 'ابھی شامل ہوں' },

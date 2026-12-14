@@ -158,6 +158,7 @@ export default function AccountantClient() {
 
       {tab === 'overview' && (
         <div className="grid grid-2">
+          <div>
           <Card>
             <h3>{lang === 'ur' ? 'وصولی ہدف کی پیش رفت' : 'Monthly Collection Target'}</h3>
             <p style={{ marginBottom: 16 }}>
@@ -170,6 +171,30 @@ export default function AccountantClient() {
               <ProgressBar value={82} label={lang === 'ur' ? 'سیکنڈری (جماعت 9–10)' : 'Secondary Section (Class 9 – 10)'} />
             </div>
           </Card>
+
+          <Card>
+            <div className="card-head">
+              <h3>{lang === 'ur' ? 'حالیہ رسیدیں' : 'Recent Receipts'}</h3>
+              <Button variant="ghost" size="sm" onClick={() => setTab('ledger')}>
+                {lang === 'ur' ? 'لیجر دیکھیں' : 'Open Ledger'}
+              </Button>
+            </div>
+            <div className="list-stack">
+              {fees.filter((f) => f.status === 'Paid').slice(0, 4).map((f) => (
+                <div key={f.id} className="row-item">
+                  <div>
+                    <strong>{f.studentName}</strong>
+                    <small className="num">{f.id} • {f.month}</small>
+                  </div>
+                  <div className="actions-row">
+                    <strong className="num" style={{ color: 'var(--green)' }}>Rs. {f.amount.toLocaleString()}</strong>
+                    <Badge tone="green">{lang === 'ur' ? 'ادا شدہ' : 'Paid'}</Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+          </div>
 
           <Card>
             <div className="card-head">

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../../components/AppProvider';
 import { Button, Card, FilterChips, Table } from '../../components/ui';
-import { TIMETABLE, TIMETABLE_DAYS, TIMETABLE_SLOTS } from '../../lib/schoolData';
+import { TIMETABLE, TIMETABLE_DAYS, TIMETABLE_SLOTS } from '@/lib/schoolData';
 
 const ROLE_VIEW = { teacher: 'Teacher', 'student-primary': 'Primary', 'student-secondary': 'Secondary' };
 

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getCurrentProfile } from '../../../../../../../../lib/auth';
-import { supabaseAdmin } from '../../../../../../../../lib/supabase/admin';
+import { getCurrentProfile } from '@/lib/auth';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
