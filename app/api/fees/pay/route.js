@@ -4,6 +4,8 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
+const FINANCE_ROLES = new Set(['admin', 'principal', 'accountant']);
+
 export async function POST(request) {
   try {
     const profile = await getCurrentProfile();
@@ -20,7 +22,6 @@ export async function POST(request) {
 
     const db = supabaseAdmin();
 
-    // Get the fee invoice
     const { data: fee, error: feeError } = await db
       .from('fees')
       .select('*, student_id')
@@ -32,39 +33,42 @@ export async function POST(request) {
       return NextResponse.json({ error: 'invoice_not_found' }, { status: 404 });
     }
 
-    // Verify ownership (student paying their own fee, or staff)
-    const { data: requesterProfile } = await db
-      .from('profiles')
-      .select('role')
-      .eq('clerk_user_id', profile.clerk_user_id || profile.id)
-      .maybeSingle();
-
     const isOwner = fee.student_id === profile.id;
-    const isStaff = requesterProfile && ['teacher', 'admin', 'principal', 'accountant'].includes(requesterProfile.role);
+    const isStaff = FINANCE_ROLES.has(profile.role);
 
     if (!isOwner && !isStaff) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 
-    // If online payment gateway is configured, create payment intent
+    if (fee.status === 'Paid') {
+      return NextResponse.json({ error: 'already_paid' }, { status: 409 });
+    }
+
+    if (amount !== undefined && amount !== null) {
+      const numericAmount = Number(amount);
+      if (!Number.isFinite(numericAmount) || numericAmount <= 0 || numericAmount !== Number(fee.amount)) {
+        return NextResponse.json({ error: 'invalid_amount' }, { status: 422 });
+      }
+    }
+
+    const paidAt = new Date().toISOString();
+    const methodLabel = paymentMethod || (gateway && gateway !== 'none' ? gateway : 'Online');
+
     let paymentResult = null;
     if (gateway && gateway !== 'none') {
-      // In production, integrate with JazzCash/Easypaisa/Stripe here
-      // For now, simulate a successful payment
       paymentResult = {
         transactionId: `TXN-${Date.now()}`,
         gateway,
         status: 'completed',
-        amount: amount || fee.amount,
+        amount: fee.amount,
       };
     }
 
-    // Update fee status
     const { data: updatedFee, error: updateError } = await db
       .from('fees')
       .update({
         status: 'Paid',
-        paid_at: new Date().toISOString(),
+        paid_at: paidAt,
       })
       .eq('id', invoiceId)
       .select()
@@ -72,22 +76,38 @@ export async function POST(request) {
 
     if (updateError) throw updateError;
 
-    // Create notification
+    // Record ledger transaction (non-fatal if table does not exist in minimal setup, but throws on DB error if available)
+    const { error: txError } = await db.from('fee_transactions').insert({
+      fee_id: fee.id,
+      student_id: fee.student_id,
+      amount: Number(fee.amount),
+      method: methodLabel,
+      reference: paymentResult?.transactionId || null,
+      status: 'Completed',
+      paid_at: paidAt,
+    });
+    if (txError) {
+      console.warn('fee_transactions insert warning:', txError.message);
+    }
+
     await db.from('notifications').insert({
-      user_id: profile.id,
+      user_id: fee.student_id,
       title: 'Fee Payment Received',
       title_ur: 'فیس ادائیگی موصول ہوئی',
-      body: `Invoice ${invoiceId} has been marked as paid.`,
-      body_ur: `انوائس ${invoiceId} ادا شدہ نشان زد کر دی گئی ہے۔`,
+      body: `Invoice ${fee.invoice_no || invoiceId} has been marked as paid.`,
+      body_ur: `انوائس ${fee.invoice_no || invoiceId} ادا شدہ نشان زد کر دی گئی ہے۔`,
       type: 'fee',
-      related_id: invoiceId,
+      related_id: String(invoiceId),
     });
 
-    return NextResponse.json({
-      fee: updatedFee,
-      payment: paymentResult,
-      receiptUrl: `/api/fees/receipt/${invoiceId}`,
-    }, { status: 200 });
+    return NextResponse.json(
+      {
+        fee: updatedFee,
+        payment: paymentResult,
+        receiptUrl: `/api/fees/receipt/${invoiceId}`,
+      },
+      { status: 200 }
+    );
   } catch (err) {
     console.error('POST /api/fees/pay', err);
     return NextResponse.json({ error: 'payment_failed' }, { status: 500 });

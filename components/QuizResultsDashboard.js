@@ -65,7 +65,7 @@ export default function QuizResultsDashboard() {
         </div>
         <div className="stat-card">
           <div className="stat-value">{user?.role === 'student' ? 'My' : 'All'} Attempts</div>
-          <div className="stat-label">{lang === 'ur' ? ' efficient quizzes' : 'Completed Quizzes'}</div>
+          <div className="stat-label">{lang === 'ur' ? 'مکمل کوئزز' : 'Completed Quizzes'}</div>
         </div>
       </div>
 

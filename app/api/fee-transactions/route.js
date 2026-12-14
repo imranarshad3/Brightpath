@@ -38,40 +38,64 @@ export async function POST(request) {
       return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
     }
 
-    const { role } = profile;
-    if (!['admin', 'principal', 'accountant'].includes(role)) {
+    if (!['admin', 'principal', 'accountant'].includes(profile.role)) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));
     const { fee_id, student_id, amount, method, reference } = body;
 
-    if (!fee_id || !student_id || !amount || !method) {
+    if (!fee_id || !student_id || amount === undefined || amount === null || !method) {
       return NextResponse.json({ error: 'missing_required_fields' }, { status: 422 });
     }
 
+    const numericAmount = Number(amount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      return NextResponse.json({ error: 'invalid_amount' }, { status: 422 });
+    }
+
     const db = supabaseAdmin();
+
+    const { data: fee, error: feeFetchError } = await db
+      .from('fees')
+      .select('id, student_id, status')
+      .eq('id', fee_id)
+      .maybeSingle();
+
+    if (feeFetchError) throw feeFetchError;
+    if (!fee) {
+      return NextResponse.json({ error: 'invoice_not_found' }, { status: 404 });
+    }
+    if (fee.student_id !== student_id) {
+      return NextResponse.json({ error: 'student_mismatch' }, { status: 422 });
+    }
+    if (fee.status === 'Paid') {
+      return NextResponse.json({ error: 'already_paid' }, { status: 409 });
+    }
+
+    const paidAt = new Date().toISOString();
     const { data, error } = await db
       .from('fee_transactions')
       .insert({
         fee_id,
         student_id,
-        amount: Number(amount),
-        method,
+        amount: numericAmount,
+        method: String(method).trim(),
         reference: reference || null,
         status: 'Completed',
-        paid_at: new Date().toISOString(),
+        paid_at: paidAt,
       })
       .select()
       .single();
 
     if (error) throw error;
 
-    // Update the fee status to Paid
-    await db
+    const { error: feeUpdateError } = await db
       .from('fees')
-      .update({ status: 'Paid', paid_at: new Date().toISOString() })
+      .update({ status: 'Paid', paid_at: paidAt })
       .eq('id', fee_id);
+
+    if (feeUpdateError) throw feeUpdateError;
 
     return NextResponse.json({ transaction: data }, { status: 201 });
   } catch (err) {

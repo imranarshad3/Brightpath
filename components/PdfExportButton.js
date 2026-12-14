@@ -1,41 +1,59 @@
 'use client';
 import { useState } from 'react';
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 import { useApp } from './AppProvider';
 import { Button } from './ui';
 import Icon from './Icons';
 
-export default function PdfExportButton({ title, filename, data, columns }) {
+export default function PdfExportButton({ title = 'Report', filename, data = [], columns = [] }) {
   const { lang } = useApp();
   const [generating, setGenerating] = useState(false);
 
   const generatePDF = () => {
     setGenerating(true);
-    const doc = new jsPDF();
-    
-    doc.setFontSize(20);
-    doc.setTextColor(40, 40, 80);
-    doc.text(title, 20, 20);
-    
-    doc.setFontSize(12);
-    doc.setTextColor(100, 100, 100);
-    doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 20, 35);
-    
-    // Build table data
-    const tableData = data.map((row) => columns.map((col) => row[col.key] || ''));
-    const headers = columns.map((col) => col.label);
-    
-    doc.autoTable({
-      head: [headers],
-      body: tableData,
-      startY: 45,
-      theme: 'grid',
-      headStyles: { fillColor: [110, 76, 245] },
-      alternateRowStyles: { fillColor: [245, 244, 250] },
-    });
-    
-    doc.save(`${filename || 'brightpath-report'}.pdf`);
-    setGenerating(false);
+    try {
+      const doc = new jsPDF();
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const margin = 16;
+      const usableWidth = pageWidth - margin * 2;
+      const colCount = Math.max(1, columns.length);
+      const colWidth = usableWidth / colCount;
+
+      doc.setFillColor(110, 76, 245);
+      doc.rect(0, 0, pageWidth, 32, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(16);
+      doc.text(String(title || 'BrightPath Report'), margin, 18);
+      doc.setFontSize(10);
+      doc.text(`Generated on: ${new Date().toLocaleDateString()}`, margin, 26);
+
+      let y = 44;
+      doc.setFillColor(240, 238, 252);
+      doc.rect(margin, y - 6, usableWidth, 9, 'F');
+      doc.setTextColor(30, 27, 75);
+      doc.setFontSize(10);
+      columns.forEach((col, i) => {
+        doc.text(String(col.label || col.key || ''), margin + i * colWidth + 2, y);
+      });
+
+      y += 9;
+      data.forEach((row) => {
+        if (y > 275) {
+          doc.addPage();
+          y = 20;
+        }
+        columns.forEach((col, i) => {
+          const raw = row?.[col.key];
+          const text = raw == null ? '' : String(raw);
+          doc.text(text.slice(0, 28), margin + i * colWidth + 2, y);
+        });
+        y += 8;
+      });
+
+      doc.save(`${filename || 'brightpath-report'}.pdf`);
+    } finally {
+      setGenerating(false);
+    }
   };
 
   return (
@@ -47,7 +65,7 @@ export default function PdfExportButton({ title, filename, data, columns }) {
     >
       {generating && <span className="spinner" aria-hidden="true" />}
       <Icon name="download" size={14} style={{ marginRight: 6 }} />
-      {lang === 'ur' ? 'پڈی ایس ایف ڈاؤن لوڈ کریں' : 'Download PDF'}
+      {lang === 'ur' ? 'پی ڈی ایف ڈاؤن لوڈ کریں' : 'Download PDF'}
     </Button>
   );
 }

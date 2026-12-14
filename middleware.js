@@ -16,6 +16,7 @@ const isProtectedRoute = createRouteMatcher([
   '/quiz(.*)',
   '/timetable(.*)',
   '/fees(.*)',
+  '/notifications(.*)',
 ]);
 
 export default clerkMiddleware(async (auth, req) => {

@@ -1,9 +1,34 @@
 import { NextResponse } from 'next/server';
+import { getCurrentProfile } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
 const SECTIONS = new Set(['Primary', 'Middle', 'Secondary']);
+
+export async function GET() {
+  try {
+    const profile = await getCurrentProfile();
+    if (!profile) {
+      return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+    }
+
+    if (!['admin', 'principal'].includes(profile.role)) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+
+    const { data, error } = await supabaseAdmin()
+      .from('admissions')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+    return NextResponse.json({ admissions: data || [] });
+  } catch (err) {
+    console.error('GET /api/admissions', err);
+    return NextResponse.json({ error: 'admissions_unavailable' }, { status: 500 });
+  }
+}
 
 export async function POST(request) {
   try {

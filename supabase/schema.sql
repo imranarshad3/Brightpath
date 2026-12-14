@@ -51,7 +51,7 @@ create table if not exists public.lessons (
 create table if not exists public.profiles (
   id            uuid primary key default gen_random_uuid(),
   clerk_user_id text unique not null,
-  role          text not null default 'student' check (role in ('student', 'parent', 'teacher', 'admin')),
+  role          text not null default 'student' check (role in ('student', 'parent', 'teacher', 'admin', 'principal', 'accountant')),
   full_name     text,
   email         text,
   phone         text,
@@ -160,8 +160,19 @@ create table if not exists public.admissions (
   section        text,
   message        text,
   status         text not null default 'New' check (status in ('New', 'Contacted', 'Enrolled', 'Declined')),
+  remarks        text,
+  reviewed_by    uuid references public.profiles (id) on delete set null,
+  reviewed_at    timestamptz,
   created_at     timestamptz not null default now()
 );
+
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check
+  check (role in ('student', 'parent', 'teacher', 'admin', 'principal', 'accountant'));
+
+alter table public.admissions add column if not exists remarks text;
+alter table public.admissions add column if not exists reviewed_by uuid references public.profiles (id) on delete set null;
+alter table public.admissions add column if not exists reviewed_at timestamptz;
 
 -- ---------------------------------------------------------------------------
 -- Indexes
@@ -171,8 +182,10 @@ create index if not exists idx_profiles_clerk   on public.profiles (clerk_user_i
 create index if not exists idx_homework_section on public.homework (section, class_name);
 create index if not exists idx_submissions_stu  on public.homework_submissions (student_id);
 create index if not exists idx_results_student  on public.results (student_id);
+create unique index if not exists idx_results_student_sub_exam on public.results (student_id, subject, exam);
 create index if not exists idx_attendance_stu   on public.attendance (student_id, date desc);
 create index if not exists idx_fees_student     on public.fees (student_id, due_date desc);
+create unique index if not exists idx_fees_student_invoice on public.fees (student_id, invoice_no);
 create index if not exists idx_notices_pub      on public.notices (published_at desc);
 create index if not exists idx_messages_recip   on public.messages (recipient_id, created_at desc);
 create index if not exists idx_lessons_course   on public.lessons (course_id, position);
@@ -255,8 +268,8 @@ create index if not exists notifications_user_idx
 create table if not exists public.quiz_attempts (
   id              uuid primary key default gen_random_uuid(),
   student_id      uuid not null references public.profiles(id) on delete cascade,
-  section         text not null,
-  score           int  not null default 0,
+  section         text not null check (section in ('Primary', 'Middle', 'Secondary')),
+  score           int  not null default 0 check (score between 0 and 100),
   total_questions int  not null default 0,
   correct         int  not null default 0,
   time_taken      int  not null default 0,

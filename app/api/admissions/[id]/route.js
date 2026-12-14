@@ -4,6 +4,8 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
+const ALLOWED_STATUSES = new Set(['New', 'Contacted', 'Enrolled', 'Declined']);
+
 export async function PATCH(request, { params }) {
   try {
     const profile = await getCurrentProfile();
@@ -11,8 +13,7 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
     }
 
-    const { role } = profile;
-    if (!['admin', 'principal'].includes(role)) {
+    if (!['admin', 'principal'].includes(profile.role)) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 
@@ -20,7 +21,7 @@ export async function PATCH(request, { params }) {
     const body = await request.json().catch(() => ({}));
     const { status, remarks } = body;
 
-    if (!status || !['New', 'Contacted', 'Enrolled', 'Declined'].includes(status)) {
+    if (!status || !ALLOWED_STATUSES.has(status)) {
       return NextResponse.json({ error: 'invalid_status' }, { status: 422 });
     }
 
@@ -29,15 +30,18 @@ export async function PATCH(request, { params }) {
       .from('admissions')
       .update({
         status,
-        remarks: remarks || null,
+        remarks: typeof remarks === 'string' && remarks.trim() ? remarks.trim() : null,
         reviewed_by: profile.id,
         reviewed_at: new Date().toISOString(),
       })
       .eq('id', id)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
+    if (!data) {
+      return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    }
     return NextResponse.json({ admission: data });
   } catch (err) {
     console.error('PATCH /api/admissions/[id]', err);
@@ -52,12 +56,22 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
     }
 
+    if (!['admin', 'principal'].includes(profile.role)) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+
     const { id } = await params;
     const db = supabaseAdmin();
-    const { data, error } = await db.from('admissions').select('*').eq('id', id).single();
+    const { data, error } = await db
+      .from('admissions')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
 
     if (error) throw error;
-    if (!data) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    if (!data) {
+      return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    }
 
     return NextResponse.json({ admission: data });
   } catch (err) {

@@ -20,7 +20,6 @@ export async function GET(request) {
 
     const db = supabaseAdmin();
 
-    // Verify access: student owns the file, or teacher/admin/principal
     const { data: upload, error: uploadError } = await db
       .from('file_uploads')
       .select('*')
@@ -33,21 +32,15 @@ export async function GET(request) {
     }
 
     const isOwner = upload.student_id === profile.id;
-    const { data: requesterProfile } = await db
-      .from('profiles')
-      .select('role')
-      .eq('clerk_user_id', profile.clerk_user_id || profile.id)
-      .maybeSingle();
-    const isStaff = requesterProfile && ['teacher', 'admin', 'principal'].includes(requesterProfile.role);
+    const isStaff = ['teacher', 'admin', 'principal'].includes(profile.role);
 
     if (!isOwner && !isStaff) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 
-    // Generate signed URL for secure download
     const { data, error } = await db.storage
       .from('homework-submissions')
-      .createSignedUrl(filePath, 3600); // 1 hour expiry
+      .createSignedUrl(filePath, 3600);
 
     if (error) throw error;
 

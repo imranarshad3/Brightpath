@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useApp } from './AppProvider';
 import { QUIZ_BANK } from '../lib/schoolData';
 import { Button, Badge, Card } from './ui';
@@ -13,7 +13,13 @@ export default function QuizClient() {
   const [answers, setAnswers] = useState({});
   const [timeLeft, setTimeLeft] = useState(300); // 5 minutes
   const [quizData, setQuizData] = useState(null);
-  const [timerId, setTimerId] = useState(null);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
 
   const SECTIONS = [
     { value: 'Primary', label: lang === 'ur' ? 'پرائمری' : 'Primary' },
@@ -22,6 +28,7 @@ export default function QuizClient() {
   ];
 
   const startQuiz = useCallback((sec) => {
+    if (timerRef.current) clearInterval(timerRef.current);
     setSection(sec);
     setQuizData(QUIZ_BANK[sec]);
     setCurrentQuestion(0);
@@ -29,17 +36,16 @@ export default function QuizClient() {
     setTimeLeft(300);
     setPhase('quiz');
 
-    const id = setInterval(() => {
+    timerRef.current = setInterval(() => {
       setTimeLeft((t) => {
         if (t <= 1) {
-          clearInterval(id);
-          setPhase('results');
+          clearInterval(timerRef.current);
+          timerRef.current = null;
           return 0;
         }
         return t - 1;
       });
     }, 1000);
-    setTimerId(id);
   }, []);
 
   const handleAnswer = (questionIndex, optionIndex) => {
@@ -56,8 +62,12 @@ export default function QuizClient() {
     setCurrentQuestion((c) => Math.max(0, c - 1));
   };
 
-  const submitQuiz = () => {
-    if (timerId) clearInterval(timerId);
+  const submitQuiz = useCallback(() => {
+    if (!quizData) return;
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
     const questions = quizData.questions;
     let correct = 0;
     questions.forEach((q, idx) => {
@@ -87,7 +97,13 @@ export default function QuizClient() {
         ? `کوئز مکمل ہوا! اسکور: ${score}%`
         : `Quiz completed! Score: ${score}%`
     );
-  };
+  }, [quizData, answers, section, timeLeft, showToast, lang]);
+
+  useEffect(() => {
+    if (phase === 'quiz' && timeLeft === 0) {
+      submitQuiz();
+    }
+  }, [phase, timeLeft, submitQuiz]);
 
   const formatTime = (seconds) => {
     const m = Math.floor(seconds / 60);
@@ -165,7 +181,7 @@ export default function QuizClient() {
           >
             {currentQuestion < quizData.questions.length - 1
               ? lang === 'ur' ? 'اگلا' : 'Next'
-              : lang === 'ur' ? 'جمع کرائیں اورスコ어 دیکھیں' : 'Submit & View Score'}
+              : lang === 'ur' ? 'جمع کرائیں اور اسکور دیکھیں' : 'Submit & View Score'}
           </Button>
         </div>
       </div>

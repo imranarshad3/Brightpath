@@ -1,4 +1,5 @@
 'use client';
+import { useState } from 'react';
 import { useApp } from './AppProvider';
 import { Card, Table, Badge, FilterChips } from './ui';
 import Icon from './Icons';
@@ -34,7 +35,7 @@ export default function FeeTransactionHistory() {
   return (
     <div className="fee-history-page">
       <div className="page-head">
-        <h1>{lang === 'ur' ? 'فیس लेनデン इतिहास' : 'Fee Transaction History'}</h1>
+        <h1>{lang === 'ur' ? 'فیس ٹرانزیکشن ہسٹری' : 'Fee Transaction History'}</h1>
         <p>{lang === 'ur' ? 'تمام فیس ادائیگیاں اور ٹرانزیکشن ریکارڈ' : 'All fee payments and transaction records'}</p>
       </div>
 

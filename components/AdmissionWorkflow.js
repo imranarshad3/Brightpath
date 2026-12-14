@@ -13,9 +13,9 @@ export default function AdmissionWorkflow() {
 
   useEffect(() => {
     fetch('/api/admissions', { cache: 'no-store' })
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : { admissions: [] }))
       .then((d) => {
-        setApplications(d.admissions || []);
+        setApplications(Array.isArray(d.admissions) ? d.admissions : []);
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -33,7 +33,7 @@ export default function AdmissionWorkflow() {
   const statusOptions = [
     { value: 'New', label: lang === 'ur' ? 'نئی' : 'New' },
     { value: 'Contacted', label: lang === 'ur' ? 'رابطہ ہو گیا ہے' : 'Contacted' },
-    { value: 'Enrolled', label: lang === 'ur' ? 'داخلے ho gaye' : 'Enrolled' },
+    { value: 'Enrolled', label: lang === 'ur' ? 'داخلہ مکمل' : 'Enrolled' },
     { value: 'Declined', label: lang === 'ur' ? 'مسترد' : 'Declined' },
   ];
 
@@ -77,7 +77,7 @@ export default function AdmissionWorkflow() {
           <Table
             columns={[
               { key: 'applicant_name', label: lang === 'ur' ? 'درخواست گزار' : 'Applicant' },
-              { key: 'guardian_name', label: lang === 'ur' ? 'والي' : 'Guardian' },
+              { key: 'guardian_name', label: lang === 'ur' ? 'والد / سرپرست' : 'Guardian' },
               { key: 'email', label: 'Email' },
               { key: 'phone', label: 'Phone' },
               { key: 'section', label: lang === 'ur' ? 'سیکشن' : 'Section' },
@@ -118,7 +118,7 @@ export default function AdmissionWorkflow() {
                 <span>{selected.applicant_name}</span>
               </div>
               <div className="detail-row">
-                <strong>{lang === 'ur' ? 'والي کا نام' : 'Guardian Name'}:</strong>
+                <strong>{lang === 'ur' ? 'والد / سرپرست کا نام' : 'Guardian Name'}:</strong>
                 <span>{selected.guardian_name}</span>
               </div>
               <div className="detail-row">
@@ -176,15 +176,19 @@ export default function AdmissionWorkflow() {
                 <Button variant="ghost" onClick={() => setSelected(null)}>
                   {lang === 'ur' ? 'منسوخ' : 'Cancel'}
                 </Button>
-                <Button onClick={() => {
-                  fetch(`/api/admissions/${selected.id}`, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ status: selected.status, remarks: selected.remarks }),
-                  }).then(() => {
-                    setApplications((prev) => prev.map((a) => a.id === selected.id ? selected : a));
+                <Button onClick={async () => {
+                  try {
+                    const res = await fetch(`/api/admissions/${selected.id}`, {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ status: selected.status, remarks: selected.remarks }),
+                    });
+                    if (!res.ok) return;
+                    setApplications((prev) => prev.map((a) => (a.id === selected.id ? selected : a)));
                     setSelected(null);
-                  });
+                  } catch {
+                    // Keep modal open on network failure.
+                  }
                 }}>
                   {lang === 'ur' ? 'محفوظ کریں' : 'Save Changes'}
                 </Button>

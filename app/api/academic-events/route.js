@@ -80,21 +80,49 @@ export async function PATCH(request) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 
+    const ALLOWED_FIELDS = [
+      'title',
+      'title_ur',
+      'description',
+      'description_ur',
+      'event_date',
+      'start_time',
+      'end_time',
+      'category',
+      'section',
+    ];
+
     const body = await request.json().catch(() => ({}));
-    const { id, ...updates } = body;
+    const { id } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'event_id_required' }, { status: 422 });
     }
 
+    const updates = {};
+    for (const key of ALLOWED_FIELDS) {
+      if (Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined) {
+        updates[key] = body[key];
+      }
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return NextResponse.json({ error: 'no_valid_fields' }, { status: 422 });
+    }
+
     const db = supabaseAdmin();
-    const { error } = await db
+    const { data, error } = await db
       .from('academic_events')
       .update(updates)
-      .eq('id', id);
+      .eq('id', id)
+      .select()
+      .maybeSingle();
 
     if (error) throw error;
-    return NextResponse.json({ success: true });
+    if (!data) {
+      return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    }
+    return NextResponse.json({ success: true, event: data });
   } catch (err) {
     console.error('PATCH /api/academic-events', err);
     return NextResponse.json({ error: 'event_update_failed' }, { status: 500 });

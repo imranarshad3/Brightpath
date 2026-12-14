@@ -66,9 +66,30 @@ export function AppProvider({ children }) {
   const [results, setResults] = useState(INITIAL_RESULTS);
   const [lectures, setLectures] = useState(RECORDED_LECTURES);
   const [notifications, setNotifications] = useState([
-    { id: 'n1', title: { en: 'Annual Exam 2026 schedule published', ur: 'سالانہ امتحانات 2026 کی ڈیٹ شیٹ جاری ہو گئی' }, time: '10m ago', read: false },
-    { id: 'n2', title: { en: 'Class 4-A attendance marked (96%)', ur: 'جماعت 4-A کی حاضری مکمل ہو گئی (96%)' }, time: '1h ago', read: false },
-    { id: 'n3', title: { en: 'Fee receipt INV-2026-01 verified', ur: 'فیس رسید INV-2026-01 کی تصدیق ہو گئی' }, time: '3h ago', read: true },
+    {
+      id: 'n1',
+      type: 'exam',
+      title: { en: 'Annual Exam 2026 schedule published', ur: 'سالانہ امتحانات 2026 کی ڈیٹ شیٹ جاری ہو گئی' },
+      body: { en: 'Papers begin 18 December. Check your section timetable.', ur: 'پرچے 18 دسمبر سے شروع ہوں گے۔ اپنے سیکشن کا ٹائم ٹیبل دیکھیں۔' },
+      time: '10m ago',
+      read: false,
+    },
+    {
+      id: 'n2',
+      type: 'success',
+      title: { en: 'Class 4-A attendance marked (96%)', ur: 'جماعت 4-A کی حاضری مکمل ہو گئی (96%)' },
+      body: { en: '24 of 25 students present this morning.', ur: 'آج صبح 25 میں سے 24 طلبہ موجود تھے۔' },
+      time: '1h ago',
+      read: false,
+    },
+    {
+      id: 'n3',
+      type: 'fee',
+      title: { en: 'Fee receipt INV-2026-01 verified', ur: 'فیس رسید INV-2026-01 کی تصدیق ہو گئی' },
+      body: { en: 'Rs. 18,500 received against December challan.', ur: 'دسمبر چالان کے لیے 18,500 روپے موصول ہوئے۔' },
+      time: '3h ago',
+      read: true,
+    },
   ]);
   const [toast, setToast] = useState('');
   const [hydrated, setHydrated] = useState(false);

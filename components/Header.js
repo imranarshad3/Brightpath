@@ -7,16 +7,25 @@ import { useApp } from './AppProvider';
 import Icon from './Icons';
 import { ROLE_HOME_ROUTES } from '../lib/schoolData';
 
+const NOTIF_TYPE = {
+  fee: { icon: 'wallet', tone: 'gold' },
+  exam: { icon: 'chart', tone: 'purple' },
+  homework: { icon: 'clipboard', tone: 'blue' },
+  message: { icon: 'mail', tone: 'green' },
+  success: { icon: 'checkCircle', tone: 'green' },
+  warning: { icon: 'bell', tone: 'gold' },
+  error: { icon: 'bell', tone: 'rose' },
+  info: { icon: 'bell', tone: '' },
+};
+
 export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
   const { isLoaded: authLoaded, isSignedIn } = useUser();
   const { lang, toggleLang, t, tr, user, notifications, markNotificationsRead, theme, toggleTheme } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [portalOpen, setPortalOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const portalRef = useRef(null);
   const notifRef = useRef(null);
 
   const LINKS = [
@@ -44,19 +53,16 @@ export default function Header() {
 
   useEffect(() => {
     setMobileOpen(false);
-    setPortalOpen(false);
     setNotifOpen(false);
   }, [pathname]);
 
   useEffect(() => {
     const onDocClick = (e) => {
-      if (portalRef.current && !portalRef.current.contains(e.target)) setPortalOpen(false);
       if (notifRef.current && !notifRef.current.contains(e.target)) setNotifOpen(false);
     };
     const onKey = (e) => {
       if (e.key === 'Escape') {
-        setPortalOpen(false);
-        setNotifOpen(false);
+            setNotifOpen(false);
         setMobileOpen(false);
       }
     };
@@ -68,7 +74,78 @@ export default function Header() {
     };
   }, []);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  // Signed-in users get their real inbox; the demo list stays as a fallback.
+  const [liveNotifs, setLiveNotifs] = useState(null);
+
+  useEffect(() => {
+    if (!isSignedIn) {
+      setLiveNotifs(null);
+      return;
+    }
+    let alive = true;
+    const ageOf = (iso) => {
+      const then = new Date(iso).getTime();
+      return Number.isNaN(then) ? null : Math.max(0, Math.round((Date.now() - then) / 60000));
+    };
+    fetch('/api/notifications', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!alive) return;
+        const rows = Array.isArray(data?.notifications) ? data.notifications : null;
+        setLiveNotifs(
+          rows
+            ? rows.map((n) => ({
+                id: n.id,
+                type: n.type || 'info',
+                read: Boolean(n.read),
+                created_at: n.created_at,
+                ageMin: ageOf(n.created_at),
+                title: { en: n.title, ur: n.title_ur || n.title },
+                body: n.body ? { en: n.body, ur: n.body_ur || n.body } : null,
+              }))
+            : null,
+        );
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isSignedIn, pathname]);
+
+  // Signed-in inboxes are authoritative (even when empty); demo data only for guests.
+  const items = isSignedIn ? liveNotifs || [] : notifications;
+  const unreadCount = items.filter((n) => !n.read).length;
+
+  const whenLabel = (n) => {
+    if (typeof n.ageMin === 'number') {
+      const m = n.ageMin;
+      if (m < 1) return ur ? 'ابھی' : 'just now';
+      if (m < 60) return ur ? `${m} منٹ پہلے` : `${m}m ago`;
+      const h = Math.round(m / 60);
+      if (h < 24) return ur ? `${h} گھنٹے پہلے` : `${h}h ago`;
+      return ur ? `${Math.round(h / 24)} دن پہلے` : `${Math.round(h / 24)}d ago`;
+    }
+    const raw = n.time || '';
+    if (!ur) return raw;
+    return raw
+      .replace(/^just now$/i, 'ابھی')
+      .replace(/^(\d+)m ago$/i, '$1 منٹ پہلے')
+      .replace(/^(\d+)h ago$/i, '$1 گھنٹے پہلے')
+      .replace(/^(\d+)d ago$/i, '$1 دن پہلے');
+  };
+
+  const markAllRead = () => {
+    if (liveNotifs) {
+      setLiveNotifs((prev) => prev && prev.map((n) => ({ ...n, read: true })));
+      fetch('/api/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ all: true }),
+      }).catch(() => {});
+    }
+    markNotificationsRead();
+  };
+
   const portalHref = isSignedIn ? '/student/primary' : '/sign-in';
   const activePortalHref = isSignedIn ? portalHref : ROLE_HOME_ROUTES[user?.role] || '/sign-in';
   const ur = lang === 'ur';
@@ -76,7 +153,7 @@ export default function Header() {
   const showTopbar = !appRoutes.some((r) => pathname?.startsWith(r));
 
   return (
-    <header className="site-header">
+    <header className={`site-header${showTopbar ? ' has-topbar' : ''}`}>
       <a href="#main-content" className="skip-link">
         {t.skipToContent}
       </a>
@@ -120,33 +197,14 @@ export default function Header() {
             );
           })}
 
-          <div className="nav-dropdown" ref={portalRef}>
-            <button
-              type="button"
-              className={`nav-drop-btn ${portalOpen ? 'open' : ''}`}
-              aria-expanded={portalOpen}
-              aria-haspopup="true"
-              onClick={() => setPortalOpen((o) => !o)}
-            >
-              <span>{t.nav.portals}</span>
-              <Icon name="chevronDown" size={14} />
-            </button>
-            {portalOpen && (
-              <div className="dropdown-menu card" role="group" aria-label={t.nav.portals}>
-                {PORTAL_LINKS.map((p) => (
-                  <Link
-                    key={p.href}
-                    href={p.href}
-                    className={`dropdown-item ${pathname === p.href ? 'active' : ''}`}
-                    onClick={() => setPortalOpen(false)}
-                  >
-                    <Icon name={p.icon} size={16} />
-                    <span>{p.label}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
+          <Link
+            href="/portals"
+            className={`nav-drop-btn ${pathname?.startsWith('/portals') ? 'open' : ''}`}
+            aria-current={pathname?.startsWith('/portals') ? 'page' : undefined}
+          >
+            <span>{t.nav.portals}</span>
+            <Icon name="arrowRight" size={14} flipRtl />
+          </Link>
         </div>
 
         <div className="nav-actions">
@@ -159,9 +217,9 @@ export default function Header() {
               router.push(q ? `/courses?q=${encodeURIComponent(q)}` : '/courses');
             }}
           >
-            <label htmlFor="nav-search-input" className="nav-search-icon" aria-hidden="true">
+            <span className="nav-search-icon" aria-hidden="true">
               <Icon name="search" size={16} />
-            </label>
+            </span>
             <label htmlFor="nav-search-input" className="sr-only">
               {t.common.search}
             </label>
@@ -188,22 +246,55 @@ export default function Header() {
             {notifOpen && (
               <div className="dropdown-menu notif-menu card" role="region" aria-label={t.common.notifications}>
                 <div className="notif-head">
-                  <strong>{t.common.notifications}</strong>
+                  <div className="notif-title">
+                    <strong>{t.common.notifications}</strong>
+                    <small>
+                      {unreadCount > 0
+                        ? ur
+                          ? `${unreadCount} نہ پڑھی گئی`
+                          : `${unreadCount} unread`
+                        : ur
+                          ? 'سب پڑھ لی گئی'
+                          : 'All caught up'}
+                    </small>
+                  </div>
                   {unreadCount > 0 && (
-                    <button type="button" className="text-link" onClick={markNotificationsRead}>
-                      {t.common.markAllRead}
+                    <button type="button" className="notif-mark" onClick={markAllRead}>
+                      <Icon name="checkCircle" size={13} />
+                      {ur ? 'سب پڑھیں' : 'Mark all read'}
                     </button>
                   )}
                 </div>
-                {notifications.map((n) => (
-                  <div key={n.id} className={`notif-row ${n.read ? 'read' : ''}`}>
-                    <span className="notif-bullet" aria-hidden="true" />
-                    <div>
-                      <p>{tr(n.title)}</p>
-                      <small>{n.time}</small>
+
+                <div className="notif-list">
+                  {items.length === 0 ? (
+                    <div className="notif-empty">
+                      <Icon name="checkCircle" size={22} />
+                      <p>{ur ? 'ابھی کوئی اطلاع نہیں' : 'Nothing new right now'}</p>
                     </div>
-                  </div>
-                ))}
+                  ) : (
+                    items.slice(0, 5).map((n) => {
+                      const meta = NOTIF_TYPE[n.type] || NOTIF_TYPE.info;
+                      return (
+                        <div key={n.id} className={`notif-row ${n.read ? 'read' : ''}`}>
+                          <span className={`notif-icon ${meta.tone}`} aria-hidden="true">
+                            <Icon name={meta.icon} size={15} />
+                          </span>
+                          <div className="notif-copy">
+                            <p>{tr(n.title)}</p>
+                            {n.body && <small className="notif-body">{tr(n.body)}</small>}
+                            <small className="notif-time">{whenLabel(n)}</small>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                <Link href="/notifications" className="notif-foot" onClick={() => setNotifOpen(false)}>
+                  <span>{ur ? 'تمام اطلاعات دیکھیں' : 'View all notifications'}</span>
+                  <Icon name="arrowRight" size={14} flipRtl />
+                </Link>
               </div>
             )}
           </div>
@@ -280,6 +371,10 @@ export default function Header() {
             <div className="mobile-portals">
               <p className="mobile-group-label">{t.nav.portals}</p>
               <div className="mobile-portal-grid">
+                <Link href="/portals" className="mobile-portal-pill portals-all">
+                  <Icon name="arrowRight" size={15} />
+                  <span>{ur ? 'تمام پورٹلز' : 'All portals'}</span>
+                </Link>
                 {PORTAL_LINKS.map((p) => (
                   <Link
                     key={p.href}

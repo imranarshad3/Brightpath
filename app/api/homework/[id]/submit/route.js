@@ -1,8 +1,18 @@
 import { NextResponse } from 'next/server';
-import { getCurrentProfile } from '@/lib/auth';
+import { getCurrentProfile, sectionLabel } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
+
+const MIME_TO_EXT = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'text/plain': 'txt',
+};
 
 export async function POST(request, { params }) {
   try {
@@ -13,7 +23,6 @@ export async function POST(request, { params }) {
 
     const { id } = await params;
 
-    // Verify homework exists and is for this student's section
     const db = supabaseAdmin();
     const { data: homework, error: hwError } = await db
       .from('homework')
@@ -26,8 +35,17 @@ export async function POST(request, { params }) {
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
 
-    // Parse form data for file upload
-    const formData = await request.formData();
+    if (profile.role === 'student' && homework.section !== sectionLabel(profile.section)) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+
+    let formData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return NextResponse.json({ error: 'invalid_form_data' }, { status: 400 });
+    }
+
     const file = formData.get('file');
 
     let filePath = null;
@@ -35,33 +53,21 @@ export async function POST(request, { params }) {
     let fileSize = 0;
     let mimeType = null;
 
-    if (file && file instanceof File) {
-      fileName = file.name;
+    if (file && typeof file === 'object' && typeof file.size === 'number' && typeof file.name === 'string') {
+      fileName = file.name.replace(/[/\\]/g, '_');
       fileSize = file.size;
       mimeType = file.type;
 
-      // Validate file size (max 10MB)
       if (fileSize > 10 * 1024 * 1024) {
         return NextResponse.json({ error: 'file_too_large' }, { status: 400 });
       }
 
-      // Validate file type
-      const allowedTypes = [
-        'application/pdf',
-        'image/jpeg',
-        'image/png',
-        'image/webp',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'text/plain',
-      ];
-      if (!allowedTypes.includes(mimeType)) {
+      const safeExt = MIME_TO_EXT[mimeType];
+      if (!safeExt) {
         return NextResponse.json({ error: 'invalid_file_type' }, { status: 400 });
       }
 
-      // Upload to Supabase Storage
-      const fileExt = fileName.split('.').pop();
-      const storagePath = `homework-submissions/${profile.id}/${id}/${Date.now()}.${fileExt}`;
+      const storagePath = `homework-submissions/${profile.id}/${id}/${Date.now()}.${safeExt}`;
 
       const { error: uploadError } = await db.storage
         .from('homework-submissions')
@@ -71,7 +77,6 @@ export async function POST(request, { params }) {
       filePath = storagePath;
     }
 
-    // Create/update submission
     const { data, error } = await db
       .from('homework_submissions')
       .upsert(
@@ -89,9 +94,8 @@ export async function POST(request, { params }) {
 
     if (error) throw error;
 
-    // Record file upload if applicable
     if (filePath) {
-      await db.from('file_uploads').insert({
+      const { error: fileRowError } = await db.from('file_uploads').insert({
         student_id: profile.id,
         homework_id: id,
         file_name: fileName,
@@ -99,17 +103,19 @@ export async function POST(request, { params }) {
         file_size: fileSize,
         mime_type: mimeType,
       });
+      if (fileRowError) {
+        console.warn('file_uploads insert warning:', fileRowError.message);
+      }
     }
 
-    // Create notification for the student
     await db.from('notifications').insert({
       user_id: profile.id,
       title: 'Homework Submitted',
       title_ur: 'ہوم ورک جمع کرا دیا گیا',
-      body: `Your homework submission has been recorded.`,
-      body_ur: 'آپ کا ہوم ورک جمع کرا दिया گیا ہے۔',
+      body: 'Your homework submission has been recorded.',
+      body_ur: 'آپ کا ہوم ورک جمع کرا دیا گیا ہے۔',
       type: 'success',
-      related_id: id,
+      related_id: String(id),
     });
 
     return NextResponse.json({ submission: data, fileUploaded: !!filePath }, { status: 201 });

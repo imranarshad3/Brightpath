@@ -1,16 +1,30 @@
 import { NextResponse } from 'next/server';
-import { getMyNotifications, markNotificationsRead, markAllNotificationsRead, getUnreadNotificationCount } from '@/lib/notifications';
+import { getCurrentProfile } from '@/lib/auth';
+import {
+  getMyNotifications,
+  markNotificationsRead,
+  markAllNotificationsRead,
+  getUnreadNotificationCount,
+} from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
   try {
+    const profile = await getCurrentProfile();
+    if (!profile) {
+      return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     const unreadOnly = searchParams.get('unread') === 'true';
-    const limit = parseInt(searchParams.get('limit') || '50', 10);
+    const rawLimit = Number.parseInt(searchParams.get('limit') || '50', 10);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 50;
 
-    const notifications = await getMyNotifications({ limit, unreadOnly });
-    const unreadCount = await getUnreadNotificationCount();
+    const [notifications, unreadCount] = await Promise.all([
+      getMyNotifications({ profile, limit, unreadOnly }),
+      getUnreadNotificationCount({ profile }),
+    ]);
 
     return NextResponse.json({ notifications, unreadCount });
   } catch (err) {
@@ -21,13 +35,22 @@ export async function GET(request) {
 
 export async function PATCH(request) {
   try {
+    const profile = await getCurrentProfile();
+    if (!profile) {
+      return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+    }
+
     const body = await request.json().catch(() => ({}));
     const { ids, all } = body;
 
-    if (all) {
-      await markAllNotificationsRead();
-    } else if (Array.isArray(ids) && ids.length > 0) {
-      await markNotificationsRead({ ids });
+    if (all === true) {
+      await markAllNotificationsRead({ profile });
+    } else if (
+      Array.isArray(ids) &&
+      ids.length > 0 &&
+      ids.every((id) => typeof id === 'string' && id.trim().length > 0)
+    ) {
+      await markNotificationsRead({ profile, ids });
     } else {
       return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
     }

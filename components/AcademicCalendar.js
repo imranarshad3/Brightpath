@@ -26,6 +26,15 @@ const CATEGORY_COLORS = {
   general: 'neutral',
 };
 
+function parseIsoDateParts(dateStr) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr || ''));
+  if (!match) return { day: '—', monthIndex: 0 };
+  return {
+    day: Number(match[3]),
+    monthIndex: Math.max(0, Math.min(11, Number(match[2]) - 1)),
+  };
+}
+
 export default function AcademicCalendar({ initialEvents = [] }) {
   const { lang, tr } = useApp();
   const [view, setView] = useState('month'); // month | list
@@ -187,15 +196,19 @@ export default function AcademicCalendar({ initialEvents = [] }) {
               return (
                 <div key={`day-${day}`} className={`day-cell ${isToday ? 'today' : ''}`}>
                   <div className="day-number">{day}</div>
-                  {dayEvents.map((ev) => (
-                    <div
-                      key={ev.id}
-                      className={`day-event badge-${CATEGORY_COLORS[ev.category] || 'badge-neutral'}`}
-                      title={lang === 'ur' ? ev.title_ur || ev.title : ev.title}
-                    >
-                      {ev.title.length > 12 ? ev.title.slice(0, 12) + '…' : ev.title}
-                    </div>
-                  ))}
+                  {dayEvents.map((ev) => {
+                    const evTitle = lang === 'ur' ? ev.title_ur || ev.title || '' : ev.title || '';
+                    const tone = CATEGORY_COLORS[ev.category] || 'neutral';
+                    return (
+                      <div
+                        key={ev.id}
+                        className={`day-event badge-${tone}`}
+                        title={evTitle}
+                      >
+                        {evTitle.length > 12 ? evTitle.slice(0, 12) + '…' : evTitle}
+                      </div>
+                    );
+                  })}
                 </div>
               );
             })}
@@ -209,24 +222,29 @@ export default function AcademicCalendar({ initialEvents = [] }) {
                 <p>{lang === 'ur' ? 'اس ماہ کوئی ایونٹ نہیں' : 'No events this month'}</p>
               </div>
             ) : (
-              filteredEvents.map((ev) => (
-                <div key={ev.id} className="event-row">
-                  <div className="event-date">
-                    <span className="event-day">{new Date(ev.event_date).getDate()}</span>
-                    <span className="event-month">{MONTHS[new Date(ev.event_date).getMonth()].slice(0, 3)}</span>
-                  </div>
-                  <div className="event-content">
-                    <div className={`event-tag ${CATEGORY_COLORS[ev.category] || 'tag-neutral'}`}>
-                      {ev.category.charAt(0).toUpperCase() + ev.category.slice(1)}
+              filteredEvents.map((ev) => {
+                const { day, monthIndex } = parseIsoDateParts(ev.event_date);
+                const cat = ev.category || 'general';
+                const tone = CATEGORY_COLORS[cat] || 'neutral';
+                return (
+                  <div key={ev.id} className="event-row">
+                    <div className="event-date">
+                      <span className="event-day">{day}</span>
+                      <span className="event-month">{MONTHS[monthIndex].slice(0, 3)}</span>
                     </div>
-                    <strong>{lang === 'ur' ? ev.title_ur || ev.title : ev.title}</strong>
-                    <p>{lang === 'ur' ? ev.description : ev.description}</p>
-                    {ev.start_time && (
-                      <small>{ev.start_time} – {ev.end_time}</small>
-                    )}
+                    <div className="event-content">
+                      <div className={`event-tag ${tone}`}>
+                        {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                      </div>
+                      <strong>{lang === 'ur' ? ev.title_ur || ev.title : ev.title}</strong>
+                      <p>{lang === 'ur' ? ev.description_ur || ev.description : ev.description}</p>
+                      {ev.start_time && (
+                        <small>{ev.start_time} – {ev.end_time}</small>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

@@ -16,7 +16,7 @@ create table if not exists public.notifications (
   body         text,
   body_ur      text,
   type         text not null default 'info' check (type in ('info', 'success', 'warning', 'error', 'homework', 'fee', 'exam', 'message')),
-  related_id   uuid, -- optional reference to homework_id, fee_id, etc.
+  related_id   text,
   read         boolean not null default false,
   created_at   timestamptz not null default now()
 );
@@ -49,13 +49,13 @@ create index if not exists idx_quiz_attempts_section on public.quiz_attempts (se
 
 create table if not exists public.file_uploads (
   id           uuid primary key default gen_random_uuid(),
-  student_id   uuid references public.profiles (id) on delete set null,
+  student_id   uuid not null references public.profiles (id) on delete cascade,
   homework_id  uuid references public.homework (id) on delete set null,
   file_name    text not null,
-  file_path    text not null, -- Supabase Storage path
-  file_size    integer not null default 0,
+  file_path    text not null unique, -- Supabase Storage path
+  file_size    bigint,
   mime_type    text,
-  uploaded_at  timestamptz not null default now()
+  created_at   timestamptz not null default now()
 );
 
 create index if not exists idx_file_uploads_student on public.file_uploads (student_id);
@@ -92,19 +92,23 @@ alter table public.school_settings      enable row level security;
 -- Notifications: users can read their own
 drop policy if exists "users read own notifications" on public.notifications;
 create policy "users read own notifications" on public.notifications
-  for select using (auth.uid()::text = (select id from public.profiles where clerk_user_id = auth.uid() limit 1));
+  for select using (
+    user_id in (select id from public.profiles where clerk_user_id = (auth.jwt() ->> 'sub'))
+  );
 
 -- Quiz attempts: students read own, teachers/admins read all
 drop policy if exists "students read own quiz attempts" on public.quiz_attempts;
 create policy "students read own quiz attempts" on public.quiz_attempts
-  for select using (auth.uid()::text = (select id from public.profiles where clerk_user_id = auth.uid() limit 1));
+  for select using (
+    student_id in (select id from public.profiles where clerk_user_id = (auth.jwt() ->> 'sub'))
+  );
 
 drop policy if exists "teachers read quiz attempts" on public.quiz_attempts;
 create policy "teachers read quiz attempts" on public.quiz_attempts
   for select using (
     exists (
       select 1 from public.profiles
-      where clerk_user_id = auth.uid() and role in ('teacher', 'admin', 'principal')
+      where clerk_user_id = (auth.jwt() ->> 'sub') and role in ('teacher', 'admin', 'principal')
     )
   );
 
@@ -112,10 +116,10 @@ create policy "teachers read quiz attempts" on public.quiz_attempts
 drop policy if exists "users read own file uploads" on public.file_uploads;
 create policy "users read own file uploads" on public.file_uploads
   for select using (
-    auth.uid()::text = (select id from public.profiles where clerk_user_id = auth.uid() limit 1)
+    student_id in (select id from public.profiles where clerk_user_id = (auth.jwt() ->> 'sub'))
     or exists (
       select 1 from public.profiles
-      where clerk_user_id = auth.uid() and role in ('teacher', 'admin', 'principal')
+      where clerk_user_id = (auth.jwt() ->> 'sub') and role in ('teacher', 'admin', 'principal')
     )
   );
 

@@ -1,25 +1,20 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useApp } from './AppProvider';
 import Icon from './Icons';
-import { Button, Badge } from './ui';
+import { Button } from './ui';
 
 export default function NotificationCenter() {
-  const { notifications, markNotificationsRead, toast, showToast } = useApp();
+  const { lang, tr, notifications, markNotificationsRead, showToast } = useApp();
   const [open, setOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(
-    notifications.filter((n) => !n.read).length
-  );
-
-  useEffect(() => {
-    setUnreadCount(notifications.filter((n) => !n.read).length);
-  }, [notifications]);
+  const ur = lang === 'ur';
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   const handleMarkAllRead = () => {
     markNotificationsRead();
     setOpen(false);
     showToast(
-      typeof window !== 'undefined' && localStorage.getItem('lang') === 'ur'
+      ur
         ? 'تمام اعلانات پڑھے ہوئے نشان زد کر دیے گئے'
         : 'All notifications marked as read'
     );
@@ -43,31 +38,21 @@ export default function NotificationCenter() {
       {open && (
         <div className="dropdown-menu notif-menu card" role="region" aria-label="Notification list">
           <div className="notif-head">
-            <strong>
-              {typeof window !== 'undefined' && localStorage.getItem('lang') === 'ur'
-                ? 'اطلاعات'
-                : 'Notifications'}
-            </strong>
+            <strong>{ur ? 'اطلاعات' : 'Notifications'}</strong>
             {unreadCount > 0 && (
               <button
                 type="button"
                 className="text-link"
                 onClick={handleMarkAllRead}
               >
-                {typeof window !== 'undefined' && localStorage.getItem('lang') === 'ur'
-                  ? 'تمام پڑھے ہوئے'
-                  : 'Mark all read'}
+                {ur ? 'تمام پڑھے ہوئے' : 'Mark all read'}
               </button>
             )}
           </div>
 
           {notifications.length === 0 ? (
             <div className="empty-notif">
-              <p>
-                {typeof window !== 'undefined' && localStorage.getItem('lang') === 'ur'
-                  ? 'کoi نئی اطلاع نہیں'
-                  : 'No new notifications'}
-              </p>
+              <p>{ur ? 'کوئی نئی اطلاع نہیں' : 'No new notifications'}</p>
             </div>
           ) : (
             <div className="notif-list">
@@ -78,7 +63,7 @@ export default function NotificationCenter() {
                 >
                   <span className="notif-bullet" aria-hidden="true" />
                   <div>
-                    <p className={!n.read ? 'font-bold' : ''}>{n.title}</p>
+                    <p className={!n.read ? 'font-bold' : ''}>{tr(n.title)}</p>
                     <small>{n.time || ''}</small>
                   </div>
                 </div>
@@ -89,10 +74,10 @@ export default function NotificationCenter() {
           <div className="notif-foot">
             <Button variant="ghost" size="sm" onClick={handleMarkAllRead} block>
               {unreadCount > 0
-                ? typeof window !== 'undefined' && localStorage.getItem('lang') === 'ur'
+                ? ur
                   ? 'تمام اعلانات پڑھے ہوئے'
                   : 'Mark All as Read'
-                : typeof window !== 'undefined' && localStorage.getItem('lang') === 'ur'
+                : ur
                   ? 'بند کریں'
                   : 'Close'}
             </Button>

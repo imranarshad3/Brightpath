@@ -38,6 +38,24 @@ export default function QuizClient() {
   const mm = String(Math.floor(sec / 60)).padStart(2, '0');
   const ss = String(sec % 60).padStart(2, '0');
 
+  const persistAttempt = (finalScore, finalAnswers, remainingSec) => {
+    const pctScore = Math.round((finalScore / questions.length) * 100);
+    fetch('/api/quiz/attempts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        section,
+        score: pctScore,
+        totalQuestions: questions.length,
+        correct: finalScore,
+        timeTaken: Math.max(0, 15 * 60 - remainingSec),
+        answers: finalAnswers.map((a) => a.picked),
+      }),
+    }).catch(() => {
+      // Demo mode or offline: skip server persistence.
+    });
+  };
+
   const next = () => {
     const curQ = questions[idx];
     const correct = picked === curQ.answer;
@@ -51,6 +69,7 @@ export default function QuizClient() {
       setPicked(null);
     } else {
       setDone(true);
+      persistAttempt(nextScore, nextAnswers, sec);
       showToast(
         lang === 'ur'
           ? `کوئز مکمل! اسکور: ${nextScore}/${questions.length}`
@@ -75,6 +94,7 @@ export default function QuizClient() {
   useEffect(() => {
     if (done || sec > 0) return;
     setDone(true);
+    persistAttempt(score, answers, 0);
     showToast(
       lang === 'ur'
         ? `وقت ختم! آپ کا اسکور: ${score}/${questions.length}`

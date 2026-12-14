@@ -4,6 +4,8 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
+const FINANCE_ROLES = new Set(['admin', 'principal', 'accountant']);
+
 export async function GET(request, { params }) {
   try {
     const profile = await getCurrentProfile();
@@ -25,27 +27,19 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: 'invoice_not_found' }, { status: 404 });
     }
 
+    const isOwner = fee.student_id === profile.id;
+    const isStaff = FINANCE_ROLES.has(profile.role);
+
+    if (!isOwner && !isStaff) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+
     const { data: student } = await db
       .from('profiles')
       .select('*')
       .eq('id', fee.student_id)
       .maybeSingle();
 
-    // Verify access
-    const { data: requesterProfile } = await db
-      .from('profiles')
-      .select('role')
-      .eq('clerk_user_id', profile.clerk_user_id || profile.id)
-      .maybeSingle();
-
-    const isOwner = fee.student_id === profile.id;
-    const isStaff = requesterProfile && ['teacher', 'admin', 'principal', 'accountant'].includes(requesterProfile.role);
-
-    if (!isOwner && !isStaff) {
-      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-    }
-
-    // Return receipt data (client will generate PDF or we return base64)
     return NextResponse.json({
       receipt: {
         invoiceId: fee.id,
