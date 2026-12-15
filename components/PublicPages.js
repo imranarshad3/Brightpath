@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useApp } from './AppProvider';
 import Icon from './Icons';
 import { ParentAvatar } from './Illustrations';
@@ -99,9 +99,21 @@ function PopularCourses() {
 }
 
 export function HomeView() {
-  const { t, tr, lang, notices } = useApp();
+  const { t, tr, lang } = useApp();
   const ur = lang === 'ur';
   const [slide, setSlide] = useState(0);
+  const [notices, setNotices] = useState([]);
+  const [noticesLoading, setNoticesLoading] = useState(true);
+
+  useEffect(() => {
+    fetch('/api/notices', { cache: 'no-store' })
+      .then((r) => r.ok ? r.json() : { notices: [] })
+      .then((data) => {
+        setNotices(Array.isArray(data.notices) ? data.notices : []);
+        setNoticesLoading(false);
+      })
+      .catch(() => { setNotices([]); setNoticesLoading(false); });
+  }, []);
   const quotes = t.home.testimonials.map((p, i) => ({ ...p, i }));
   const move = (d) => setSlide((s) => (s + d + quotes.length) % quotes.length);
   const steps = [

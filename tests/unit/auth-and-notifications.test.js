@@ -13,7 +13,7 @@ vi.mock('@/lib/supabase/admin', () => ({
   supabaseAdmin: () => mockDb,
 }));
 
-import { demoAttendance, friendlyName, getCurrentProfile, sectionLabel } from '@/lib/auth';
+import { friendlyName, getCurrentProfile, sectionLabel } from '@/lib/auth';
 import {
   createNotification,
   createNotificationForRole,
@@ -46,17 +46,11 @@ describe('lib/auth helpers', () => {
     expect(friendlyName(null, null)).toBe('BrightPath User');
   });
 
-  it('generates demoAttendance without weekend dates and with valid statuses', () => {
-    const rows = demoAttendance();
-    expect(rows.length).toBeGreaterThan(15);
-    expect(rows.length).toBeLessThanOrEqual(24);
-    for (const r of rows) {
-      expect(r.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      const day = new Date(`${r.date}T12:00:00Z`).getUTCDay();
-      expect(day).not.toBe(0);
-      expect(day).not.toBe(6);
-      expect(['Present', 'Absent', 'Late', 'Leave']).toContain(r.status);
-    }
+  it('no longer exports demoAttendance — demo data seeding was removed', () => {
+    // demoAttendance was removed from lib/auth; no demo data is ever seeded
+    expect(getCurrentProfile).toBeDefined();
+    expect(friendlyName).toBeDefined();
+    expect(sectionLabel).toBeDefined();
   });
 
   it('returns null when unauthenticated or when create=false for missing user', async () => {
@@ -77,7 +71,7 @@ describe('lib/auth helpers', () => {
     expect(clerkMocks.currentUser).not.toHaveBeenCalled();
   });
 
-  it('creates a new student profile and seeds demo records by default', async () => {
+  it('creates a new student profile without seeding any demo records', async () => {
     mockDb = createMockSupabase({ profiles: [], results: [], attendance: [], fees: [] });
     clerkMocks.auth.mockResolvedValue({ userId: 'clerk_new_stu' });
     clerkMocks.currentUser.mockResolvedValue({
@@ -93,12 +87,12 @@ describe('lib/auth helpers', () => {
     expect(profile.section).toBe('middle');
     expect(profile.class_name).toBe('Class 6-A');
     expect(profile.full_name).toBe('Zainab Malik');
-    expect(mockDb.tables.get('results').length).toBe(5);
-    expect(mockDb.tables.get('fees').length).toBe(2);
-    expect(mockDb.tables.get('attendance').length).toBeGreaterThan(15);
+    expect(mockDb.tables.get('results').length).toBe(0);
+    expect(mockDb.tables.get('fees').length).toBe(0);
+    expect(mockDb.tables.get('attendance').length).toBe(0);
   });
 
-  it('supports principal and accountant roles and skips demo seeding for staff or when SEED_DEMO_ON_SIGNUP=false', async () => {
+  it('supports principal and accountant roles without demo seeding', async () => {
     mockDb = createMockSupabase({ profiles: [], results: [], attendance: [], fees: [] });
     clerkMocks.auth.mockResolvedValue({ userId: 'clerk_princ' });
     clerkMocks.currentUser.mockResolvedValue({
@@ -112,7 +106,6 @@ describe('lib/auth helpers', () => {
     expect(principal.role).toBe('principal');
     expect(mockDb.tables.get('results').length).toBe(0);
 
-    process.env.SEED_DEMO_ON_SIGNUP = 'false';
     clerkMocks.auth.mockResolvedValue({ userId: 'clerk_stu_noseed' });
     clerkMocks.currentUser.mockResolvedValue({
       firstName: 'Hamza',

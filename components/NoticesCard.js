@@ -4,8 +4,8 @@ import { useApp } from './AppProvider';
 import { Badge, Card } from './ui';
 
 export default function NoticesCard({ notices: liveNotices }) {
-  const { lang, tr, notices: demoNotices } = useApp();
-  const notices = liveNotices ?? demoNotices;
+  const { lang, tr } = useApp();
+  const notices = liveNotices || [];
   return (
     <Card>
       <div className="card-head">
@@ -16,7 +16,7 @@ export default function NoticesCard({ notices: liveNotices }) {
       </div>
       <div className="list-stack">
         {!notices.length && (
-          <p style={{ color: 'var(--muted)', margin: 0 }}>
+          <p className='text-muted'>
             {lang === 'ur' ? 'ابھی کوئی اعلان شائع نہیں ہوا۔' : 'No notices have been published yet.'}
           </p>
         )}

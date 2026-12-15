@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCurrentProfile } from '@/lib/auth';
+import { getCurrentProfile, sectionLabel } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
@@ -19,13 +19,18 @@ export async function PATCH(request, { params }) {
 
     const { data: task, error: taskError } = await db
       .from('homework')
-      .select('id')
+      .select('id, section')
       .eq('id', id)
       .maybeSingle();
 
     if (taskError) throw taskError;
     if (!task) {
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    }
+
+    // Students can only toggle homework assigned to their own section.
+    if (profile.role === 'student' && task.section !== sectionLabel(profile.section)) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 
     const { data, error } = await db

@@ -1,10 +1,15 @@
 import NotificationsClient from './NotificationsClient';
+import { requirePortal } from '@/lib/portal';
 
 export const metadata = {
   title: 'Notifications — BrightPath School & LMS',
   description: 'View and manage all your notifications.',
 };
 
-export default function NotificationsPage() {
+export default async function NotificationsPage() {
+  // Middleware confirms a session; this server gate confirms an active profile
+  // before rendering the notification inbox. Notifications are scoped by user_id
+  // in the API layer so users only see their own.
+  await requirePortal();
   return <NotificationsClient />;
 }

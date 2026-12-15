@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
 import { Badge, Button, EmptyState, FilterChips, SearchBar } from '../../components/ui';
@@ -23,11 +23,25 @@ const FAQS = [
 ];
 
 export default function NoticesClient() {
-  const { lang, tr, t, notices } = useApp();
+  const { lang, tr, t } = useApp();
   const ur = lang === 'ur';
+  const [notices, setNotices] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
-  const [openFaq, setOpenFaq] = useState('faq1');
+  const [openFaq, setOpenFaq] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/notices', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { notices: [] }))
+      .then((data) => {
+        if (!cancelled) setNotices(Array.isArray(data.notices) ? data.notices : []);
+      })
+      .catch(() => setNotices([]))
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   const categories = [
     { value: 'All', label: t.common.filterAll },
@@ -51,6 +65,8 @@ export default function NoticesClient() {
         <h1>{ur ? 'تازہ ترین اعلانات و اطلاعات' : 'Latest Notices & Announcements'}</h1>
         <p>{ur ? 'اسکول کے امتحانات، تقریبات اور فیس شیڈول سے باخبر رہیں۔' : 'Stay updated with exam schedules, PTM dates, fees, and school announcements.'}</p>
       </div>
+
+      {loading && <div className="page-loading" role="status" aria-label={t.common.loading}>{t.common.loading}</div>}
 
       <div className="card" style={{ maxWidth: 820, margin: '0 auto' }}>
         <div className="toolbar">

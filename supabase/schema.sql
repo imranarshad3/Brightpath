@@ -432,3 +432,188 @@ create index if not exists results_student_idx on public.results (student_id);
 create index if not exists attendance_student_date_idx on public.attendance (student_id, date desc);
 create index if not exists fees_student_idx    on public.fees (student_id, due_date desc);
 create index if not exists homework_class_idx  on public.homework (class_name, section);
+
+-- ============================================================================
+-- Row Level Security policies (defense in depth)
+--
+-- The Next.js server uses supabaseAdmin (service_role) which bypasses RLS, so
+-- these policies protect against: (a) accidental client-side anon-key usage,
+-- (b) leaked service-role key in the browser bundle, (c) future direct DB
+-- access from client components.
+-- ============================================================================
+
+-- Profiles ---------------------------------------------------------------
+drop policy if exists "users read own profile" on public.profiles;
+create policy "users read own profile" on public.profiles
+  for select using (auth.uid() = id);
+
+drop policy if exists "users update own profile" on public.profiles;
+create policy "users update own profile" on public.profiles
+  for update using (auth.uid() = id);
+
+drop policy if exists "staff read all profiles" on public.profiles;
+create policy "staff read all profiles" on public.profiles
+  for select using (exists (
+    select 1 from public.profiles p2
+    where p2.id = auth.uid()
+      and p2.role in ('admin','principal','teacher','accountant')
+  ));
+
+-- Homework ---------------------------------------------------------------
+drop policy if exists "public read homework" on public.homework;
+create policy "public read homework" on public.homework
+  for select using (true);
+
+drop policy if exists "staff manage homework" on public.homework;
+create policy "staff manage homework" on public.homework
+  for all using (exists (
+    select 1 from public.profiles p2
+    where p2.id = auth.uid()
+      and p2.role in ('admin','principal','teacher')
+  ));
+
+-- Homework submissions ---------------------------------------------------
+drop policy if exists "students manage own submissions" on public.homework_submissions;
+create policy "students manage own submissions" on public.homework_submissions
+  for all using (auth.uid() = student_id);
+
+drop policy if exists "staff read submissions" on public.homework_submissions;
+create policy "staff read submissions" on public.homework_submissions
+  for select using (exists (
+    select 1 from public.profiles p2
+    where p2.id = auth.uid()
+      and p2.role in ('admin','principal','teacher')
+  ));
+
+-- Results ----------------------------------------------------------------
+drop policy if exists "students parents read own results" on public.results;
+create policy "students parents read own results" on public.results
+  for select using (auth.uid() = student_id);
+
+drop policy if exists "staff manage results" on public.results;
+create policy "staff manage results" on public.results
+  for all using (exists (
+    select 1 from public.profiles p2
+    where p2.id = auth.uid()
+      and p2.role in ('admin','principal','teacher')
+  ));
+
+-- Attendance -------------------------------------------------------------
+drop policy if exists "students parents read own attendance" on public.attendance;
+create policy "students parents read own attendance" on public.attendance
+  for select using (auth.uid() = student_id);
+
+drop policy if exists "staff manage attendance" on public.attendance;
+create policy "staff manage attendance" on public.attendance
+  for all using (exists (
+    select 1 from public.profiles p2
+    where p2.id = auth.uid()
+      and p2.role in ('admin','principal','teacher')
+  ));
+
+-- Fees -------------------------------------------------------------------
+drop policy if exists "students parents read own fees" on public.fees;
+create policy "students parents read own fees" on public.fees
+  for select using (auth.uid() = student_id);
+
+drop policy if exists "parents read child fees" on public.fees;
+create policy "parents read child fees" on public.fees
+  for select using (exists (
+    select 1 from public.student_guardians sg
+    where sg.parent_id = auth.uid() and sg.student_id = fees.student_id
+  ));
+
+drop policy if exists "finance manage fees" on public.fees;
+create policy "finance manage fees" on public.fees
+  for all using (exists (
+    select 1 from public.profiles p2
+    where p2.id = auth.uid()
+      and p2.role in ('admin','principal','accountant')
+  ));
+
+-- Notifications ----------------------------------------------------------
+drop policy if exists "users manage own notifications" on public.notifications;
+create policy "users manage own notifications" on public.notifications
+  for all using (auth.uid() = user_id);
+
+-- Quiz attempts ----------------------------------------------------------
+drop policy if exists "students manage own quiz attempts" on public.quiz_attempts;
+create policy "students manage own quiz attempts" on public.quiz_attempts
+  for all using (auth.uid() = student_id);
+
+drop policy if exists "staff read quiz attempts" on public.quiz_attempts;
+create policy "staff read quiz attempts" on public.quiz_attempts
+  for select using (exists (
+    select 1 from public.profiles p2
+    where p2.id = auth.uid()
+      and p2.role in ('admin','principal','teacher')
+  ));
+
+-- Fee transactions -------------------------------------------------------
+drop policy if exists "users read own fee transactions" on public.fee_transactions;
+create policy "users read own fee transactions" on public.fee_transactions
+  for select using (auth.uid() = student_id);
+
+drop policy if exists "finance read all fee transactions" on public.fee_transactions;
+create policy "finance read all fee transactions" on public.fee_transactions
+  for select using (exists (
+    select 1 from public.profiles p2
+    where p2.id = auth.uid()
+      and p2.role in ('admin','principal','accountant')
+  ));
+
+-- File uploads -----------------------------------------------------------
+drop policy if exists "users read own file uploads" on public.file_uploads;
+create policy "users read own file uploads" on public.file_uploads
+  for select using (auth.uid() = student_id);
+
+drop policy if exists "staff read file uploads" on public.file_uploads;
+create policy "staff read file uploads" on public.file_uploads
+  for select using (exists (
+    select 1 from public.profiles p2
+    where p2.id = auth.uid()
+      and p2.role in ('admin','principal','teacher')
+  ));
+
+-- Messages ---------------------------------------------------------------
+drop policy if exists "users read own messages" on public.messages;
+create policy "users read own messages" on public.messages
+  for select using (auth.uid() = recipient_id or auth.uid() = sender_id);
+
+drop policy if exists "users insert messages" on public.messages;
+create policy "users insert messages" on public.messages
+  for insert with check (auth.uid() = sender_id);
+
+-- Student guardians ------------------------------------------------------
+drop policy if exists "guardians read own links" on public.student_guardians;
+create policy "guardians read own links" on public.student_guardians
+  for select using (auth.uid() = parent_id or auth.uid() = student_id);
+
+-- Classes / timetable ----------------------------------------------------
+drop policy if exists "public read classes" on public.classes;
+create policy "public read classes" on public.classes for select using (true);
+
+drop policy if exists "public read timetable" on public.timetable_slots;
+create policy "public read timetable" on public.timetable_slots for select using (true);
+
+-- Enrollments ------------------------------------------------------------
+drop policy if exists "students read own enrollments" on public.enrollments;
+create policy "students read own enrollments" on public.enrollments
+  for select using (auth.uid() = student_id);
+
+-- Admissions -------------------------------------------------------------
+drop policy if exists "staff read admissions" on public.admissions;
+create policy "staff read admissions" on public.admissions
+  for select using (exists (
+    select 1 from public.profiles p2
+    where p2.id = auth.uid()
+      and p2.role in ('admin','principal')
+  ));
+
+grant select on public.profiles, public.homework, public.homework_submissions,
+             public.results, public.attendance, public.fees,
+             public.notifications, public.quiz_attempts, public.fee_transactions,
+             public.file_uploads, public.messages, public.student_guardians,
+             public.classes, public.timetable_slots, public.enrollments,
+             public.admissions to authenticated;
+

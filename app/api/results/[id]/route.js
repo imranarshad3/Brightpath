@@ -16,6 +16,26 @@ function gradeFor(marks, total) {
   return 'E';
 }
 
+// Teachers may only modify results for students in classes they teach.
+// Admin and principal can modify any result.
+async function teacherOwnsStudent(db, teacherId, studentId) {
+  const { data: student, error } = await db
+    .from('profiles')
+    .select('class_name, section')
+    .eq('id', studentId)
+    .eq('role', 'student')
+    .maybeSingle();
+  if (error || !student) return false;
+  const { data: cls, error: clsError } = await db
+    .from('classes')
+    .select('id')
+    .eq('teacher_id', teacherId)
+    .eq('name', student.class_name)
+    .eq('section', student.section)
+    .maybeSingle();
+  return !clsError && !!cls;
+}
+
 export async function PATCH(request, { params }) {
   try {
     const profile = await getCurrentProfile();
@@ -45,6 +65,14 @@ export async function PATCH(request, { params }) {
     }
 
     const total = Number(existing.total) || 100;
+    // Teacher ownership check: only allow if the student is in a class the teacher teaches
+    if (profile.role === 'teacher') {
+      const owns = await teacherOwnsStudent(db, profile.id, existing.student_id);
+      if (!owns) {
+        return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+      }
+    }
+
     const { data, error } = await db
       .from('results')
       .update({ marks, grade: gradeFor(marks, total) })

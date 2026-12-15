@@ -5,7 +5,7 @@ import { Card, Table, Badge, FilterChips } from './ui';
 import Icon from './Icons';
 
 export default function QuizResultsDashboard() {
-  const { lang, tr, user } = useApp();
+  const { lang, tr } = useApp();
   const [attempts, setAttempts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('All');
@@ -64,7 +64,7 @@ export default function QuizResultsDashboard() {
           <div className="stat-label">{lang === 'ur' ? 'اوسط اسکور' : 'Average Score'}</div>
         </div>
         <div className="stat-card">
-          <div className="stat-value">{user?.role === 'student' ? 'My' : 'All'} Attempts</div>
+          <div className="stat-value">{attempts.length} Attempts</div>
           <div className="stat-label">{lang === 'ur' ? 'مکمل کوئزز' : 'Completed Quizzes'}</div>
         </div>
       </div>

@@ -34,7 +34,7 @@ function toQuest(row) {
 }
 
 export default function PrimaryStudentClient({ initialProfile }) {
-  const { lang, tr, homework, toggleHomeworkStatus, showToast } = useApp();
+  const { lang, tr, showToast } = useApp();
   const { profile } = useProfile(initialProfile);
   const [liveHomework, setLiveHomework] = useState(null);
   const [syncing, setSyncing] = useState(null);
@@ -67,15 +67,10 @@ export default function PrimaryStudentClient({ initialProfile }) {
     };
   }, []);
 
-  const myQuests =
-    liveHomework ?? homework.filter((h) => h.section === 'Primary');
+  const myQuests = liveHomework || [];
 
   async function toggleQuest(q) {
     const done = q.status === 'Submitted';
-    if (!liveHomework) {
-      toggleHomeworkStatus(q.id);
-      return;
-    }
 
     setSyncing(q.id);
     try {

@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 import { UserButton, useUser } from '@clerk/nextjs';
 import { useApp } from './AppProvider';
 import Icon from './Icons';
-import { ROLE_HOME_ROUTES } from '../lib/schoolData';
 
 const NOTIF_TYPE = {
   fee: { icon: 'wallet', tone: 'gold' },
@@ -22,7 +21,7 @@ export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
   const { isLoaded: authLoaded, isSignedIn } = useUser();
-  const { lang, toggleLang, t, tr, user, notifications, markNotificationsRead, theme, toggleTheme } = useApp();
+  const { lang, toggleLang, t, tr, theme, toggleTheme } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -62,7 +61,7 @@ export default function Header() {
     };
     const onKey = (e) => {
       if (e.key === 'Escape') {
-            setNotifOpen(false);
+        setNotifOpen(false);
         setMobileOpen(false);
       }
     };
@@ -74,12 +73,12 @@ export default function Header() {
     };
   }, []);
 
-  // Signed-in users get their real inbox; the demo list stays as a fallback.
-  const [liveNotifs, setLiveNotifs] = useState(null);
+  // Signed-in users get their real inbox from the API (scoped by user_id server-side).
+  const [liveNotifs, setLiveNotifs] = useState([]);
 
   useEffect(() => {
     if (!isSignedIn) {
-      setLiveNotifs(null);
+      setLiveNotifs([]);
       return;
     }
     let alive = true;
@@ -91,42 +90,39 @@ export default function Header() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!alive) return;
-        const rows = Array.isArray(data?.notifications) ? data.notifications : null;
+        const rows = Array.isArray(data?.notifications) ? data.notifications : [];
         setLiveNotifs(
-          rows
-            ? rows.map((n) => ({
-                id: n.id,
-                type: n.type || 'info',
-                read: Boolean(n.read),
-                created_at: n.created_at,
-                ageMin: ageOf(n.created_at),
-                title: { en: n.title, ur: n.title_ur || n.title },
-                body: n.body ? { en: n.body, ur: n.body_ur || n.body } : null,
-              }))
-            : null,
+          rows.map((n) => ({
+            id: n.id,
+            type: n.type || 'info',
+            read: Boolean(n.read),
+            created_at: n.created_at,
+            ageMin: ageOf(n.created_at),
+            title: { en: n.title, ur: n.title_ur || n.title },
+            body: n.body ? { en: n.body, ur: n.body_ur || n.body } : null,
+          })),
         );
       })
-      .catch(() => {});
+      .catch(() => setLiveNotifs([]));
     return () => {
       alive = false;
     };
   }, [isSignedIn, pathname]);
 
-  // Signed-in inboxes are authoritative (even when empty); demo data only for guests.
-  const items = isSignedIn ? liveNotifs || [] : notifications;
+  const items = liveNotifs;
   const unreadCount = items.filter((n) => !n.read).length;
 
   const whenLabel = (n) => {
     if (typeof n.ageMin === 'number') {
       const m = n.ageMin;
-      if (m < 1) return ur ? 'ابھی' : 'just now';
-      if (m < 60) return ur ? `${m} منٹ پہلے` : `${m}m ago`;
+      if (m < 1) return lang === 'ur' ? 'ابھی' : 'just now';
+      if (m < 60) return lang === 'ur' ? `${m} منٹ پہلے` : `${m}m ago`;
       const h = Math.round(m / 60);
-      if (h < 24) return ur ? `${h} گھنٹے پہلے` : `${h}h ago`;
-      return ur ? `${Math.round(h / 24)} دن پہلے` : `${Math.round(h / 24)}d ago`;
+      if (h < 24) return lang === 'ur' ? `${h} گھنٹے پہلے` : `${h}h ago`;
+      return lang === 'ur' ? `${Math.round(h / 24)} دن پہلے` : `${Math.round(h / 24)}d ago`;
     }
     const raw = n.time || '';
-    if (!ur) return raw;
+    if (lang !== 'ur') return raw;
     return raw
       .replace(/^just now$/i, 'ابھی')
       .replace(/^(\d+)m ago$/i, '$1 منٹ پہلے')
@@ -135,19 +131,14 @@ export default function Header() {
   };
 
   const markAllRead = () => {
-    if (liveNotifs) {
-      setLiveNotifs((prev) => prev && prev.map((n) => ({ ...n, read: true })));
-      fetch('/api/notifications', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ all: true }),
-      }).catch(() => {});
-    }
-    markNotificationsRead();
+    setLiveNotifs((prev) => prev.map((n) => ({ ...n, read: true })));
+    fetch('/api/notifications', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ all: true }),
+    }).catch(() => {});
   };
 
-  const portalHref = isSignedIn ? '/student/primary' : '/sign-in';
-  const activePortalHref = isSignedIn ? portalHref : ROLE_HOME_ROUTES[user?.role] || '/sign-in';
   const ur = lang === 'ur';
   const appRoutes = ['/admin', '/principal', '/accountant', '/teacher', '/parent', '/student', '/profile', '/login', '/register'];
   const showTopbar = !appRoutes.some((r) => pathname?.startsWith(r));
@@ -323,7 +314,7 @@ export default function Header() {
           </button>
 
           <Link
-            href={isSignedIn ? activePortalHref : '/sign-in'}
+            href={isSignedIn ? '/student/primary' : '/sign-in'}
             className="btn login-btn"
             aria-label={isSignedIn ? t.nav.account : t.nav.login}
           >
@@ -389,7 +380,7 @@ export default function Header() {
             </div>
             <div className="mobile-drawer-actions">
               <Link
-                href={isSignedIn ? activePortalHref : '/sign-in'}
+                href={isSignedIn ? '/student/primary' : '/sign-in'}
                 className="btn btn-block"
               >
                 <Icon name="user" size={16} />

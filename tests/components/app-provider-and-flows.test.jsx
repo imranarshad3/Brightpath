@@ -28,8 +28,6 @@ function AppHarness({ onReady }) {
       <span data-testid="lang">{ctx.lang}</span>
       <span data-testid="dir">{ctx.dir}</span>
       <span data-testid="theme">{ctx.theme}</span>
-      <span data-testid="role">{ctx.user.role}</span>
-      <span data-testid="students-count">{ctx.students.length}</span>
     </div>
   );
 }
@@ -42,8 +40,8 @@ describe('AppProvider state, localStorage, RTL & grading logic', () => {
     });
   });
 
-  it('resists corrupted localStorage and syncs html lang, dir, and theme', () => {
-    localStorage.setItem('brightpath_app_state_v1', '{invalid json');
+  it('persists theme and language to localStorage and resists corrupted storage', () => {
+    localStorage.setItem('brightpath_prefs_v1', '{invalid json');
     let latest;
     renderWithApp(<AppHarness onReady={(c) => { latest = c; }} />);
 
@@ -60,41 +58,25 @@ describe('AppProvider state, localStorage, RTL & grading logic', () => {
     expect(document.documentElement.lang).toBe('ur');
     expect(document.documentElement.dir).toBe('rtl');
     expect(document.documentElement.dataset.theme).toBe('dark');
+
+    const stored = JSON.parse(localStorage.getItem('brightpath_prefs_v1'));
+    expect(stored.lang).toBe('ur');
+    expect(stored.theme).toBe('dark');
   });
 
-  it('handles student CRUD with collision-free nextId after deletion and clamps/grades marks', () => {
-    let latest;
-    renderWithApp(<AppHarness onReady={(c) => { latest = c; }} />);
+  it('only persists theme and language — never school records — to localStorage', () => {
+    localStorage.setItem('brightpath_app_state_v1', JSON.stringify({ students: [], fees: [], results: [] }));
+    renderWithApp(<AppHarness onReady={() => {}} />);
 
-    const initialCount = latest.students.length;
-    const lastStudent = latest.students[initialCount - 1];
+    const stored = JSON.parse(localStorage.getItem('brightpath_prefs_v1'));
+    expect(stored.lang).toBe('en');
+    expect(stored.theme).toBe('light');
+    expect(stored.students).toBeUndefined();
+    expect(stored.fees).toBeUndefined();
+    expect(stored.results).toBeUndefined();
 
-    act(() => {
-      latest.deleteStudent(lastStudent.id);
-      latest.addStudent({ name: 'New Pupil', className: 'Class 4-A', section: 'Primary' });
-    });
-
-    const ids = latest.students.map((s) => s.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(latest.students.length).toBe(initialCount);
-
-    const resId = latest.results[0].id;
-    act(() => latest.updateResultMarks(resId, 150));
-    expect(latest.results[0].marks).toBe(100);
-    expect(latest.results[0].grade).toBe('A+');
-
-    act(() => latest.updateResultMarks(resId, 82));
-    expect(latest.results[0].grade).toBe('A');
-
-    act(() => latest.updateResultMarks(resId, 74));
-    expect(latest.results[0].grade).toBe('B');
-
-    act(() => latest.updateResultMarks(resId, 63));
-    expect(latest.results[0].grade).toBe('C');
-
-    act(() => latest.updateResultMarks(resId, -10));
-    expect(latest.results[0].marks).toBe(0);
-    expect(latest.results[0].grade).toBe('D');
+    expect(document.documentElement.lang).toBe('en');
+    expect(document.documentElement.dataset.theme).toBe('light');
   });
 });
 
