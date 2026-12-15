@@ -9,16 +9,11 @@ const STATIC_ROUTES = [
   '/admissions',
   '/classes',
   '/courses',
-  '/lms',
   '/gallery',
   '/portals',
   '/notices',
-  '/results',
-  '/fees',
   '/calendar',
   '/contact',
-  '/sign-in',
-  '/sign-up',
 ];
 
 export default function sitemap() {

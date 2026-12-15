@@ -1,6 +1,6 @@
 # BrightPath School & LMS — Next.js + React
 
-A complete school website + LMS built with **Next.js 14 (App Router) + React 18**, plain CSS (no Tailwind, no heavy dependencies), in the bright modern pastel-purple / white style of the BrightPath mockups.
+A complete school website + LMS built with **Next.js 15 (App Router) + React 18**, plain CSS (no Tailwind, no heavy dependencies), in the bright modern pastel-purple / white style of the BrightPath mockups.
 
 > **Note on Vite:** Next.js does **not** use Vite — it uses its own bundler (Turbopack in dev, Webpack in production builds). So this project is Next.js + React, which is what gives you real separate routes/pages, server components, and `npm run build`. Do not try to force Vite into Next.js.
 
@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Then open **http://localhost:3000**
+Create `.env.local` from `.env.example` (Supabase + Clerk keys), then open **http://localhost:3000**
 
 Production:
 
@@ -19,6 +19,36 @@ Production:
 npm run build
 npm start
 ```
+
+## Database
+
+Apply `supabase/schema.sql`, then the migrations in `supabase/migrations/`, in the Supabase SQL editor (the project has no direct Postgres credentials).
+
+Seed a full demo campus (idempotent — safe to re-run):
+
+```bash
+npm run seed
+```
+
+## Tests
+
+```bash
+npm test        # vitest: 51 unit + component tests
+npx next lint   # eslint
+```
+
+## Portals
+
+Public marketing pages are open. Dashboards require Clerk sign-in and are role-gated server-side (`lib/portal.js` + `lib/permissions.js`):
+
+| Role | Home |
+| --- | --- |
+| Admin | `/admin` |
+| Principal | `/principal` |
+| Accountant | `/accountant` |
+| Teacher | `/teacher` |
+| Student | `/student/primary`, `/student/middle`, `/student/secondary` |
+| Parent | `/parent` |
 
 ## Routes (one real page per route)
 
