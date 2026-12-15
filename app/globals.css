@@ -3541,3 +3541,28 @@ html[data-theme='dark'] :is(.sidebar, .site-footer, .cta-band, .dash-hero.navy, 
   .modal-backdrop { position: absolute; inset: 0; background: none; align-items: flex-start; }
   .modal-panel .actions-row, .modal-panel .modal-foot { display: none; }
 }
+
+/* Route-level loading skeleton */
+.portal-skeleton { display: flex; flex-direction: column; gap: 14px; padding: 40px 0; }
+.portal-skeleton-line,
+.portal-skeleton-card {
+  display: block;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(110, 76, 245, 0.08), rgba(110, 76, 245, 0.18), rgba(110, 76, 245, 0.08));
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+.portal-skeleton-line { height: 16px; }
+.portal-skeleton-line.w-40 { width: 40%; height: 28px; }
+.portal-skeleton-line.w-70 { width: 70%; }
+.portal-skeleton-line.w-90 { width: 90%; }
+.portal-skeleton-line.w-60 { width: 60%; }
+.portal-skeleton-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 10px 0; }
+.portal-skeleton-card { height: 108px; }
+@keyframes skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-skeleton-line, .portal-skeleton-card { animation: none; }
+}

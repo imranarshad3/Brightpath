@@ -17,24 +17,27 @@ const BADGES = [
   { id: 8, titleEn: 'Perfect Score', titleUr: 'مکمل 100 فیصد', descEn: 'Achieve 100/100 in any full-length quiz.', descUr: 'کسی بھی مکمل کوئز میں 100% نمبر حاصل کریں۔', xp: 250, earned: false },
 ];
 
-export default function RewardsClient() {
+export default function RewardsClient({ data }) {
   const { lang } = useApp();
   const [filter, setFilter] = useState('All');
   const [activeBadge, setActiveBadge] = useState(null);
 
-  const earnedCount = BADGES.filter((b) => b.earned).length;
-  const totalXp = BADGES.filter((b) => b.earned).reduce((sum, b) => sum + b.xp, 0);
+  const badges = BADGES.map((badge) => ({ ...badge, earned: Boolean(data?.earned?.[badge.id]) }));
+  const stats = data?.stats || {};
 
-  const filtered = BADGES.filter((b) => {
+  const earnedCount = badges.filter((b) => b.earned).length;
+  const totalXp = badges.filter((b) => b.earned).reduce((sum, b) => sum + b.xp, 0);
+
+  const filtered = badges.filter((b) => {
     if (filter === 'Earned') return b.earned;
     if (filter === 'Locked') return !b.earned;
     return true;
   });
 
   const CHIPS = [
-    { value: 'All', label: `${lang === 'ur' ? 'سب' : 'All'} (${BADGES.length})` },
+    { value: 'All', label: `${lang === 'ur' ? 'سب' : 'All'} (${badges.length})` },
     { value: 'Earned', label: `${lang === 'ur' ? 'حاصل شدہ' : 'Earned'} (${earnedCount})` },
-    { value: 'Locked', label: `${lang === 'ur' ? 'باقی' : 'Locked'} (${BADGES.length - earnedCount})` },
+    { value: 'Locked', label: `${lang === 'ur' ? 'باقی' : 'Locked'} (${badges.length - earnedCount})` },
   ];
 
   return (
@@ -60,7 +63,7 @@ export default function RewardsClient() {
             <div>
               <strong>{lang === 'ur' ? 'مجموعی پوائنٹس (XP)' : 'Learning XP Progress'}</strong>
               <p className="num">
-                {totalXp} XP • {earnedCount} / {BADGES.length}{' '}
+                {totalXp} XP • {earnedCount} / {badges.length}{' '}
                 {lang === 'ur' ? 'بیجز حاصل شدہ' : 'badges unlocked'}
               </p>
             </div>
@@ -70,9 +73,23 @@ export default function RewardsClient() {
           </Link>
         </div>
         <ProgressBar
-          value={Math.round((earnedCount / BADGES.length) * 100)}
+          value={Math.round((earnedCount / badges.length) * 100)}
           label={lang === 'ur' ? 'بیج کلیکشن' : 'Badge Collection'}
         />
+        <div className="actions-row" style={{ marginTop: 14, flexWrap: 'wrap' }}>
+          <Badge tone="amber">
+            ⭐ {lang === 'ur' ? `${stats.stars || 0} ستارے` : `${stats.stars || 0} stars`}
+          </Badge>
+          <Badge tone="blue">
+            {lang === 'ur' ? `بہترین کوئز ${stats.bestQuiz || 0}%` : `Best quiz ${stats.bestQuiz || 0}%`}
+          </Badge>
+          <Badge tone="green">
+            {lang === 'ur' ? `${stats.streak || 0} دن تسلسل` : `${stats.streak || 0}-day streak`}
+          </Badge>
+          <Badge tone="purple">
+            {lang === 'ur' ? `اوسط ${stats.average || 0}%` : `Average ${stats.average || 0}%`}
+          </Badge>
+        </div>
       </Card>
 
       <FilterChips

@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getCurrentProfile } from '@/lib/auth';
+import { canSettleInvoice } from '@/lib/permissions';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
-
-const FINANCE_ROLES = new Set(['admin', 'principal', 'accountant']);
 
 export async function POST(request) {
   try {
@@ -33,10 +32,19 @@ export async function POST(request) {
       return NextResponse.json({ error: 'invoice_not_found' }, { status: 404 });
     }
 
-    const isOwner = fee.student_id === profile.id;
-    const isStaff = FINANCE_ROLES.has(profile.role);
+    // A guardian may settle their own child's challan.
+    let guardianLinked = false;
+    if (profile.role === 'parent' && fee.student_id !== profile.id) {
+      const { data: link } = await db
+        .from('student_guardians')
+        .select('id')
+        .eq('parent_id', profile.id)
+        .eq('student_id', fee.student_id)
+        .maybeSingle();
+      guardianLinked = Boolean(link);
+    }
 
-    if (!isOwner && !isStaff) {
+    if (!canSettleInvoice({ profile, fee, guardianLinked })) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 

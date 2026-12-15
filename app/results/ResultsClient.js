@@ -3,9 +3,11 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
 import { Badge, Button, Card, FilterChips, Modal, Table } from '../../components/ui';
+import PdfExportButton from '../../components/PdfExportButton';
 
-export default function ResultsClient() {
-  const { lang, results, showToast } = useApp();
+export default function ResultsClient({ initialResults = [], canFilter = true }) {
+  const { lang, showToast } = useApp();
+  const results = initialResults;
   const [studentFilter, setStudentFilter] = useState('All');
   const [reportOpen, setReportOpen] = useState(false);
 
@@ -77,12 +79,14 @@ export default function ResultsClient() {
         </p>
       </div>
 
-      <FilterChips
-        items={studentNames}
-        active={studentFilter}
-        onSelect={setStudentFilter}
-        ariaLabel={lang === 'ur' ? 'طالب علم منتخب کریں' : 'Filter by student'}
-      />
+      {canFilter && studentNames.length > 2 && (
+        <FilterChips
+          items={studentNames}
+          active={studentFilter}
+          onSelect={setStudentFilter}
+          ariaLabel={lang === 'ur' ? 'طالب علم منتخب کریں' : 'Filter by student'}
+        />
+      )}
 
       <Card style={{ maxWidth: 880, margin: '0 auto' }}>
         <div className="card-head">
@@ -103,10 +107,12 @@ export default function ResultsClient() {
               <Icon name="fileText" size={16} />
               {lang === 'ur' ? 'رپورٹ دیکھیں / پرنٹ' : 'Preview & Print'}
             </Button>
-            <Button size="sm" onClick={downloadSummaryText}>
-              <Icon name="download" size={16} />
-              {lang === 'ur' ? 'رزلٹ ڈاؤن لوڈ' : 'Download Result'}
-            </Button>
+            <PdfExportButton
+              title={`BrightPath Result Card — ${studentFilter}`}
+              filename={`brightpath-result-${studentFilter.toLowerCase().replace(/\s+/g, '-')}`}
+              data={rows}
+              columns={columns}
+            />
           </div>
         </div>
 

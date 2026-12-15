@@ -6,6 +6,7 @@ import Icon from '../../../components/Icons';
 import { BadgeIllustration, ProgramKid } from '../../../components/Illustrations';
 import StudentSidebar from '../../../components/StudentSidebar';
 import { Badge, Button, Card, ProgressBar } from '../../../components/ui';
+import { useProfile } from '../../../lib/useProfile';
 
 const FUN_SUBJECTS = [
   { key: 'math', labelEn: 'Numbers & Fun Math', labelUr: 'اعداد اور مزے دار ریاضی', pct: 85 },
@@ -32,10 +33,18 @@ function toQuest(row) {
   };
 }
 
-export default function PrimaryStudentClient() {
+export default function PrimaryStudentClient({ initialProfile }) {
   const { lang, tr, homework, toggleHomeworkStatus, showToast } = useApp();
+  const { profile } = useProfile(initialProfile);
   const [liveHomework, setLiveHomework] = useState(null);
   const [syncing, setSyncing] = useState(null);
+
+  const displayName = profile?.full_name || (lang === 'ur' ? 'علی رضا' : 'Ali Raza');
+  const displayClass = profile?.class_name
+    ? `${profile.class_name} (${lang === 'ur' ? 'پرائمری' : 'Primary'})`
+    : lang === 'ur'
+    ? 'جماعت 4-A (پرائمری)'
+    : 'Class 4-A (PG – Class 4)';
 
   // Signed-in students read their homework from Supabase; signed-out visitors
   // keep the demo data so the public preview still looks complete.
@@ -97,17 +106,17 @@ export default function PrimaryStudentClient() {
     <div className="container page student-home">
       <div className="dash">
         <StudentSidebar
-          name="Ali Raza"
-          cls={lang === 'ur' ? 'جماعت 4-A (پرائمری)' : 'Class 4-A (PG – Class 4)'}
+          name={displayName}
+          cls={displayClass}
           dashboardHref="/student/primary"
         />
 
         <div className="dash-main">
           <div className="dash-hero">
             <span className="dash-eyebrow">
-              {lang === 'ur' ? 'پرائمری سیکشن · جماعت 4-A' : 'Primary Section · Class 4-A'}
+              {lang === 'ur' ? `پرائمری سیکشن · ${profile?.class_name || 'جماعت 4-A'}` : `Primary Section · ${profile?.class_name || 'Class 4-A'}`}
             </span>
-            <h1>{lang === 'ur' ? 'السلام علیکم، علی 👋' : 'Assalam o Alaikum, Ali 👋'}</h1>
+            <h1>{lang === 'ur' ? `السلام علیکم، ${displayName.split(' ')[0]} 👋` : `Assalam o Alaikum, ${displayName.split(' ')[0]} 👋`}</h1>
             <p>{lang === 'ur' ? 'سیکھتے رہیں اور آگے بڑھتے رہیں!' : 'Keep learning and growing!'}</p>
             <span className="streak-pill">
               <Icon name="flame" size={15} />

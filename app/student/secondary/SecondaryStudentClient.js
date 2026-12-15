@@ -1,12 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useApp } from '../../../components/AppProvider';
 import Icon from '../../../components/Icons';
 import { ProgramKid } from '../../../components/Illustrations';
 import StudentSidebar from '../../../components/StudentSidebar';
 import { Badge, BarChart, Button, Card, Modal, ProgressRing, Table, Tabs } from '../../../components/ui';
 import { EXAM_SCHEDULE_SECONDARY } from '@/lib/schoolData';
+import { useProfile } from '../../../lib/useProfile';
 
 const QUICK = [
   { href: '/courses', icon: 'video', en: 'Live Lectures', sub: 'Join Now', ur: 'لائیو لیکچرز', subUr: 'ابھی شامل ہوں' },
@@ -20,10 +22,37 @@ const PERF = [
   { en: 'Attendance', ur: 'حاضری', v: 95, color: '#f59e0b' },
 ];
 
-export default function SecondaryStudentClient() {
-  const { lang, tr, homework, toggleHomeworkStatus, lectures, results, showToast } = useApp();
+const EMPTY = [];
+
+export default function SecondaryStudentClient({ initialProfile, data }) {
+  const { lang, tr, showToast } = useApp();
+  const router = useRouter();
+  const homework = data?.homework || EMPTY;
+  const lectures = data?.lectures || EMPTY;
+  const results = data?.results || EMPTY;
+  const { profile } = useProfile(initialProfile);
+
+  async function toggleHomeworkStatus(id) {
+    const row = homework.find((h) => h.id === id);
+    const next = row?.status === 'Submitted' ? 'Pending' : 'Submitted';
+    const res = await fetch(`/api/homework/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: next }),
+    });
+    if (!res.ok) throw new Error('submit failed');
+    router.refresh();
+  }
   const [tab, setTab] = useState('analytics');
   const [activeLecture, setActiveLecture] = useState(null);
+
+  const displayName = profile?.full_name || (lang === 'ur' ? 'احمد رضا' : 'Ahmed Raza');
+  const displayClass = profile?.class_name
+    ? `${profile.class_name} (${lang === 'ur' ? 'میٹرک 9–10' : 'Class 9 – 10'})`
+    : lang === 'ur'
+    ? 'جماعت 10-A (میٹرک 9–10)'
+    : 'Class 10-A (Class 9 – 10)';
+  const firstName = displayName.split(' ')[0];
 
   const myHomework = homework.filter((h) => h.section === 'Secondary');
   const myLectures = lectures.filter((l) => l.level === 'Secondary' || l.level === 'Middle');
@@ -46,14 +75,16 @@ export default function SecondaryStudentClient() {
     <div className="container page">
       <div className="dash">
         <StudentSidebar
-          name="Ahmed Raza"
-          cls={lang === 'ur' ? 'جماعت 10-A (میٹرک 9–10)' : 'Class 10-A (Class 9 – 10)'}
+          name={displayName}
+          cls={displayClass}
           dashboardHref="/student/secondary"
         />
 
         <div className="dash-main">
           <div className="dash-hero navy">
-            <h1>{lang === 'ur' ? 'خوش آمدید، احمد!' : 'Welcome Back, Ahmed!'}</h1>
+            <h1>
+              {lang === 'ur' ? `خوش آمدید، ${firstName}!` : `Welcome Back, ${firstName}!`}
+            </h1>
             <p>{lang === 'ur' ? 'بلند ہدف، بڑی کامیابی۔' : 'Aim High, Achieve More.'}</p>
             <button type="button" className="btn btn-sm" onClick={() => setTab('lectures')}>
               {lang === 'ur' ? 'لیکچرز پر جائیں' : 'Go to Lectures'} <Icon name="arrowRight" size={14} />
@@ -194,9 +225,13 @@ export default function SecondaryStudentClient() {
                         <Button
                           size="sm"
                           variant={done ? 'ghost' : 'primary'}
-                          onClick={() => {
-                            toggleHomeworkStatus(hw.id);
-                            showToast(!done ? 'Lab assignment submitted!' : 'Reverted to Pending');
+                          onClick={async () => {
+                            try {
+                              await toggleHomeworkStatus(hw.id);
+                              showToast(!done ? 'Lab assignment submitted!' : 'Reverted to Pending');
+                            } catch {
+                              showToast('Could not update homework');
+                            }
                           }}
                         >
                           {done ? 'Submitted' : 'Upload & Submit'}

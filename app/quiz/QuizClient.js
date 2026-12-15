@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
 import { Badge, Button, Card, Tabs } from '../../components/ui';
+import QuizResultsDashboard from '../../components/QuizResultsDashboard';
 import { QUIZ_BANK } from '@/lib/schoolData';
 
 export default function QuizClient() {
@@ -218,6 +219,10 @@ export default function QuizClient() {
             </div>
           )}
         </Card>
+      </div>
+
+      <div style={{ marginTop: 24 }}>
+        <QuizResultsDashboard />
       </div>
     </div>
   );

@@ -1,12 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useApp } from '../../../components/AppProvider';
 import Icon from '../../../components/Icons';
 import { ProgramKid, SubjectArtwork } from '../../../components/Illustrations';
 import StudentSidebar from '../../../components/StudentSidebar';
 import NoticesCard from '../../../components/NoticesCard';
 import { Badge, Button, Card, Modal, Table, Tabs } from '../../../components/ui';
+import { useProfile } from '../../../lib/useProfile';
 
 const SUBJECT_TILES = [
   { slug: 'mathematics', en: 'Mathematics', ur: 'ریاضی' },
@@ -16,10 +18,37 @@ const SUBJECT_TILES = [
   { slug: 'social-studies', en: 'Social Studies', ur: 'معاشرتی علوم' },
 ];
 
-export default function MiddleStudentClient() {
-  const { lang, tr, homework, toggleHomeworkStatus, lectures, results, showToast } = useApp();
+const EMPTY = [];
+
+export default function MiddleStudentClient({ initialProfile, data }) {
+  const { lang, tr, showToast } = useApp();
+  const router = useRouter();
+  const homework = data?.homework || EMPTY;
+  const lectures = data?.lectures || EMPTY;
+  const results = data?.results || EMPTY;
+  const { profile } = useProfile(initialProfile);
+
+  async function toggleHomeworkStatus(id) {
+    const row = homework.find((h) => h.id === id);
+    const next = row?.status === 'Submitted' ? 'Pending' : 'Submitted';
+    const res = await fetch(`/api/homework/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: next }),
+    });
+    if (!res.ok) throw new Error('submit failed');
+    router.refresh();
+  }
   const [tab, setTab] = useState('overview');
   const [activeLecture, setActiveLecture] = useState(null);
+
+  const displayName = profile?.full_name || (lang === 'ur' ? 'سارہ خان' : 'Sara Khan');
+  const displayClass = profile?.class_name
+    ? `${profile.class_name} (${lang === 'ur' ? 'مڈل 5–8' : 'Class 5 – 8'})`
+    : lang === 'ur'
+    ? 'جماعت 7-A (مڈل 5–8)'
+    : 'Class 7-A (Class 5 – 8)';
+  const firstName = displayName.split(' ')[0];
 
   const myHomework = homework.filter((h) => h.section === 'Middle');
   const myLectures = lectures.filter((l) => l.level === 'Middle' || l.level === 'Primary');
@@ -37,14 +66,16 @@ export default function MiddleStudentClient() {
     <div className="container page">
       <div className="dash">
         <StudentSidebar
-          name="Sara Khan"
-          cls={lang === 'ur' ? 'جماعت 7-A (مڈل 5–8)' : 'Class 7-A (Class 5 – 8)'}
+          name={displayName}
+          cls={displayClass}
           dashboardHref="/student/middle"
         />
 
         <div className="dash-main">
           <div className="dash-hero">
-            <h1>{lang === 'ur' ? 'خوش آمدید، سارہ!' : 'Welcome Back, Sara!'}</h1>
+            <h1>
+              {lang === 'ur' ? `خوش آمدید، ${firstName}!` : `Welcome Back, ${firstName}!`}
+            </h1>
             <p>{lang === 'ur' ? 'آئیے آج کا دن کارآمد بنائیں۔' : "Let's make today productive."}</p>
             <div className="hero-mini">
               <small>{lang === 'ur' ? 'آپ کی تعلیمی پیش رفت' : 'Your Learning Progress'}</small>
@@ -127,9 +158,13 @@ export default function MiddleStudentClient() {
                         <Button
                           size="sm"
                           variant={done ? 'ghost' : 'primary'}
-                          onClick={() => {
-                            toggleHomeworkStatus(hw.id);
-                            showToast(!done ? 'Homework submitted!' : 'Marked back to Pending');
+                          onClick={async () => {
+                            try {
+                              await toggleHomeworkStatus(hw.id);
+                              showToast(!done ? 'Homework submitted!' : 'Marked back to Pending');
+                            } catch {
+                              showToast('Could not update homework');
+                            }
                           }}
                         >
                           {done ? 'Undo Submit' : 'Submit Work'}

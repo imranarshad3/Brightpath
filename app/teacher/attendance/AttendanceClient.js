@@ -1,23 +1,21 @@
 'use client';
 import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useApp } from '../../../components/AppProvider';
 import DashboardLayout from '../../../components/DashboardLayout';
 import Icon from '../../../components/Icons';
 import { Avatar, Badge, Button, Card, Input, SearchBar, Select } from '../../../components/ui';
 
-export default function AttendanceClient() {
-  const { lang, students, showToast } = useApp();
-  const [date, setDate] = useState('2026-12-04');
+export default function AttendanceClient({ data, profile }) {
+  const { lang, showToast } = useApp();
+  const router = useRouter();
+  const students = useMemo(() => data?.students || [], [data]);
+  const [date, setDate] = useState(data?.date || new Date().toISOString().slice(0, 10));
   const [sectionFilter, setSectionFilter] = useState('All');
   const [query, setQuery] = useState('');
   const [period, setPeriod] = useState('Period 1 (Math)');
-  const [records, setRecords] = useState(() => {
-    const map = {};
-    students.forEach((s, i) => {
-      map[s.id] = i % 5 === 2 ? 'A' : i % 7 === 4 ? 'L' : 'P';
-    });
-    return map;
-  });
+  const [saving, setSaving] = useState(false);
+  const [records, setRecords] = useState(() => ({ ...(data?.records || {}) }));
 
   const NAV_ITEMS = [
     { key: 'home', icon: 'home', externalHref: '/teacher', label: lang === 'ur' ? 'استاد ڈیش بورڈ' : 'Teacher Home' },
@@ -32,7 +30,7 @@ export default function AttendanceClient() {
     return students.filter((s) => {
       if (sectionFilter !== 'All' && s.section !== sectionFilter) return false;
       if (!q) return true;
-      return s.name.toLowerCase().includes(q) || s.className.toLowerCase().includes(q) || s.id.toLowerCase().includes(q);
+      return s.name.toLowerCase().includes(q) || s.className.toLowerCase().includes(q);
     });
   }, [students, sectionFilter, query]);
 
@@ -68,7 +66,7 @@ export default function AttendanceClient() {
     <DashboardLayout
       items={NAV_ITEMS}
       activeKey="attendance"
-      who="Ms. Hina Tariq"
+      who={profile?.full_name || "Faculty"}
       roleLabel={lang === 'ur' ? 'حاضری رجسٹر' : 'Faculty Register'}
       avatarTone="purple"
     >
@@ -90,9 +88,9 @@ export default function AttendanceClient() {
         <div className="toolbar">
           <Select aria-label={lang === 'ur' ? 'سیکشن' : 'Class'} value={sectionFilter} onChange={(e) => setSectionFilter(e.target.value)} style={{ width: 'auto' }}>
             <option value="All">{lang === 'ur' ? 'تمام جماعتیں' : 'All Classes'}</option>
-            <option value="Primary">Primary</option>
-            <option value="Middle">Middle</option>
-            <option value="Secondary">Secondary</option>
+            {(data?.sections || []).map((section) => (
+              <option key={section} value={section}>{section}</option>
+            ))}
           </Select>
           <Select aria-label={lang === 'ur' ? 'پیریڈ' : 'Period'} value={period} onChange={(e) => setPeriod(e.target.value)} style={{ width: 'auto' }}>
             <option>Period 1 (Math)</option>
@@ -125,6 +123,14 @@ export default function AttendanceClient() {
           </div>
         </div>
 
+        {list.length === 0 && (
+          <p style={{ color: 'var(--muted)' }}>
+            {lang === 'ur'
+              ? 'آپ کی کلاسوں میں کوئی طالب علم رجسٹرڈ نہیں ملا۔'
+              : 'No students are assigned to your classes yet.'}
+          </p>
+        )}
+
         <div className="list-stack">
           {list.map((s, i) => {
             const st = records[s.id] || 'P';
@@ -136,7 +142,7 @@ export default function AttendanceClient() {
                   <div>
                     <strong>{s.name}</strong>
                     <small>
-                      {s.id} • {s.className} • <Badge tone="neutral">{s.section}</Badge>
+                      {s.className} • <Badge tone="neutral">{s.section}</Badge>
                     </small>
                   </div>
                 </div>
@@ -173,15 +179,32 @@ export default function AttendanceClient() {
 
         <div className="att-save">
           <Button
-            onClick={() =>
-              showToast(
-                lang === 'ur'
-                  ? `تاریخ ${date} کی حاضری محفوظ ہو گئی (${counts.P} حاضر، ${counts.A} غیر حاضر)`
-                  : `Saved attendance for ${date}: ${counts.P} Present, ${counts.A} Absent, ${counts.L} Late`
-              )
-            }
+            disabled={saving}
+            onClick={async () => {
+              setSaving(true);
+              try {
+                const res = await fetch('/api/attendance', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ date, records }),
+                });
+                if (!res.ok) throw new Error('save failed');
+                showToast(
+                  lang === 'ur'
+                    ? `تاریخ ${date} کی حاضری محفوظ ہو گئی (${counts.P} حاضر، ${counts.A} غیر حاضر)`
+                    : `Saved attendance for ${date}: ${counts.P} Present, ${counts.A} Absent, ${counts.L} Late`
+                );
+                router.refresh();
+              } catch {
+                showToast(lang === 'ur' ? 'حاضری محفوظ نہیں ہو سکی' : 'Attendance could not be saved');
+              } finally {
+                setSaving(false);
+              }
+            }}
           >
-            {lang === 'ur' ? 'حاضری محفوظ کریں' : 'Save Attendance'}
+            {saving
+              ? (lang === 'ur' ? 'محفوظ ہو رہا ہے…' : 'Saving…')
+              : (lang === 'ur' ? 'حاضری محفوظ کریں' : 'Save Attendance')}
           </Button>
         </div>
       </Card>

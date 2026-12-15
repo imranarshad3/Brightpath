@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { getCurrentProfile } from '@/lib/auth';
+import { canPublishNotices } from '@/lib/permissions';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
@@ -18,5 +20,45 @@ export async function GET() {
   } catch (err) {
     console.error('GET /api/notices', err);
     return NextResponse.json({ error: 'notices_unavailable' }, { status: 500 });
+  }
+}
+
+export async function POST(request) {
+  try {
+    const profile = await getCurrentProfile();
+    if (!profile) {
+      return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+    }
+    if (!canPublishNotices(profile.role)) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const title = String(body.title || '').trim();
+    const titleUr = String(body.titleUr || '').trim();
+    const bodyEn = String(body.body || '').trim();
+
+    if (!title || !bodyEn) {
+      return NextResponse.json({ error: 'missing_fields' }, { status: 400 });
+    }
+
+    const { data, error } = await supabaseAdmin()
+      .from('notices')
+      .insert({
+        title,
+        title_ur: titleUr || null,
+        body: bodyEn,
+        body_ur: body.bodyUr || null,
+        category: String(body.category || 'General').toLowerCase(),
+        pinned: Boolean(body.pinned),
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return NextResponse.json({ notice: data }, { status: 201 });
+  } catch (err) {
+    console.error('POST /api/notices', err);
+    return NextResponse.json({ error: 'create_failed' }, { status: 500 });
   }
 }

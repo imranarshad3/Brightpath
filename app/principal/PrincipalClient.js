@@ -1,11 +1,15 @@
 'use client';
 import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useApp } from '../../components/AppProvider';
 import DashboardLayout from '../../components/DashboardLayout';
 import Icon from '../../components/Icons';
 import StatCard from '../../components/StatCard';
 import NoticesCard from '../../components/NoticesCard';
 import { EXAM_SCHEDULE_SECONDARY } from '@/lib/schoolData';
+import { useProfile } from '../../lib/useProfile';
+
+const EMPTY = [];
 import {
   Badge,
   BarChart,
@@ -20,16 +24,36 @@ import {
   Textarea,
 } from '../../components/ui';
 
-const SECTION_ATTENDANCE = [
-  { label: 'PG–4', primary: 95, secondary: 5 },
-  { label: 'Class 5–6', primary: 91, secondary: 9 },
-  { label: 'Class 7–8', primary: 93, secondary: 7 },
-  { label: 'Class 9', primary: 92, secondary: 8 },
-  { label: 'Class 10', primary: 96, secondary: 4 },
-];
+export default function PrincipalClient({ initialProfile, data }) {
+  const { lang, tr, showToast } = useApp();
+  const router = useRouter();
+  const { profile } = useProfile(initialProfile);
+  const students = data?.students || EMPTY;
+  const teachers = data?.teachers || EMPTY;
+  const results = data?.results || EMPTY;
+  const notices = data?.notices || EMPTY;
+  const sectionStats = data?.sectionStats || EMPTY;
 
-export default function PrincipalClient() {
-  const { lang, tr, students, teachers, results, notices, addNotice, showToast } = useApp();
+  const sectionChart = sectionStats.map((s) => ({
+    label: s.section === 'Primary' ? 'PG–4' : s.section === 'Middle' ? 'Class 5–8' : 'Class 9–10',
+    primary: s.attendance,
+    secondary: 100 - s.attendance,
+  }));
+
+  async function addNotice(form) {
+    const res = await fetch('/api/notices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: form.titleEn,
+        titleUr: form.titleUr,
+        body: form.bodyEn,
+        category: form.category || 'General',
+      }),
+    });
+    if (!res.ok) throw new Error('publish failed');
+    router.refresh();
+  }
   const [tab, setTab] = useState('overview');
   const [noticeModal, setNoticeModal] = useState(false);
   const [form, setForm] = useState({ titleEn: '', titleUr: '', bodyEn: '', category: 'Events', audience: 'All' });
@@ -54,16 +78,20 @@ export default function PrincipalClient() {
     return { honorCount, avgAtt, avgScore };
   }, [students, results]);
 
-  const publishNotice = (e) => {
+  const publishNotice = async (e) => {
     e.preventDefault();
     if (!form.titleEn.trim() || !form.bodyEn.trim()) {
       showToast(lang === 'ur' ? 'عنوان اور تفصیل درج کریں' : 'Please enter notice title and details');
       return;
     }
-    addNotice(form);
-    setNoticeModal(false);
-    setForm({ titleEn: '', titleUr: '', bodyEn: '', category: 'Events', audience: 'All' });
-    showToast(lang === 'ur' ? 'نیا سرکاری اعلان شائع ہو گیا!' : 'School notice published across all portals!');
+    try {
+      await addNotice(form);
+      setNoticeModal(false);
+      setForm({ titleEn: '', titleUr: '', bodyEn: '', category: 'Events', audience: 'All' });
+      showToast(lang === 'ur' ? 'نیا سرکاری اعلان شائع ہو گیا!' : 'School notice published across all portals!');
+    } catch {
+      showToast(lang === 'ur' ? 'اعلان شائع نہیں ہو سکا' : 'Notice could not be published');
+    }
   };
 
   return (
@@ -71,7 +99,7 @@ export default function PrincipalClient() {
       items={NAV_ITEMS}
       activeKey={tab}
       onSelect={setTab}
-      who="Dr. Humaira Aziz"
+      who={profile?.full_name || 'Principal'}
       roleLabel={lang === 'ur' ? 'پرنسپل' : 'School Principal'}
       avatarTone="blue"
     >
@@ -128,7 +156,7 @@ export default function PrincipalClient() {
               {lang === 'ur' ? 'سیکشن کے لحاظ سے حاضری موازنہ' : 'Attendance by Academic Level'}
             </h3>
             <BarChart
-              data={SECTION_ATTENDANCE}
+              data={sectionChart}
               primaryLabel={lang === 'ur' ? 'حاضری %' : 'Present %'}
               secondaryLabel={lang === 'ur' ? 'غیر حاضر %' : 'Absent %'}
             />
@@ -139,13 +167,21 @@ export default function PrincipalClient() {
               {lang === 'ur' ? 'سیکشن کارکردگی' : 'Section Academic Benchmark'}
             </h3>
             <div className="list-stack">
-              <ProgressBar value={92} label={lang === 'ur' ? 'پرائمری (پلے گروپ – 4)' : 'Primary Section (PG – Class 4)'} />
-              <ProgressBar value={88} label={lang === 'ur' ? 'مڈل (جماعت 5 – 8)' : 'Middle Section (Class 5 – 8)'} />
-              <ProgressBar value={91} label={lang === 'ur' ? 'سیکنڈری (جماعت 9 – 10)' : 'Secondary Section (Class 9 – 10)'} />
+              {sectionStats.map((s) => (
+                <ProgressBar
+                  key={s.section}
+                  value={s.average}
+                  label={
+                    lang === 'ur'
+                      ? `${s.section} — ${s.students} طلبہ`
+                      : `${s.section} — ${s.students} students`
+                  }
+                />
+              ))}
             </div>
           </Card>
 
-          <NoticesCard />
+          <NoticesCard notices={notices} />
 
           <Card>
             <h3 style={{ marginBottom: 14 }}>{lang === 'ur' ? 'آنے والے امتحانات' : 'Upcoming Exams'}</h3>

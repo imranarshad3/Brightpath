@@ -1,10 +1,16 @@
 import ProfileClient from './ProfileClient';
+import { requirePortal } from '@/lib/portal';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'Profile & Settings — BrightPath School & LMS',
-  description: 'Manage your profile, password, language preferences, and demo portal role.',
+  title: 'My Profile — BrightPath School & LMS',
+  description: 'Manage your BrightPath account, contact details, language, and notifications.',
 };
 
-export default function ProfilePage() {
-  return <ProfileClient />;
+export default async function ProfilePage() {
+  const profile = await requirePortal({
+    roles: ['student', 'parent', 'teacher', 'admin', 'principal', 'accountant'],
+  });
+  return <ProfileClient initialProfile={profile} />;
 }

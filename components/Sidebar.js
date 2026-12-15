@@ -11,6 +11,7 @@ export default function Sidebar({ active = '/admin', who = 'Admin', role = 'Supe
     { key: 'students', href: '/admin', icon: 'users', label: lang === 'ur' ? 'طلبہ' : 'Students' },
     { key: 'teachers', href: '/admin', icon: 'gradCap', label: lang === 'ur' ? 'اساتذہ' : 'Teachers' },
     { key: 'parents', href: '/admin', icon: 'user', label: lang === 'ur' ? 'والدین' : 'Parents' },
+    { key: 'admissions', href: '/admin', icon: 'fileText', label: lang === 'ur' ? 'داخلے' : 'Admissions' },
     { key: 'fees', href: '/fees', icon: 'wallet', label: lang === 'ur' ? 'فیس' : 'Fees' },
     { key: 'attendance', href: '/teacher/attendance', icon: 'checkCircle', label: lang === 'ur' ? 'حاضری' : 'Attendance' },
     { key: 'exams', href: '/quiz', icon: 'clipboard', label: lang === 'ur' ? 'امتحانات' : 'Exams' },

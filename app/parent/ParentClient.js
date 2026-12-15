@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useApp } from '../../components/AppProvider';
 import DashboardLayout from '../../components/DashboardLayout';
 import Icon from '../../components/Icons';
@@ -17,29 +18,46 @@ import {
 } from '../../components/ui';
 import { useProfile } from '../../lib/useProfile';
 
-// Rashid Raza's two children (matches the Parent role preset and seeded student records).
-const CHILDREN = [
-  { id: 'STU-1001', name: 'Ali Raza', className: 'Class 4-A', section: 'Primary', sectionLabel: 'Primary (PG – Class 4)', invoiceId: 'INV-2026-01', teacher: 'Ms. Hina Tariq' },
-  { id: 'STU-1007', name: 'Ahmed Raza', className: 'Class 10-A', section: 'Secondary', sectionLabel: 'Secondary (Class 9 – 10)', invoiceId: 'INV-2026-03', teacher: 'Prof. Tariq Jamil' },
-];
-
-export default function ParentClient() {
-  const { lang, tr, students, fees, recordFeePayment, results, homework, notices, showToast } = useApp();
-  const { profile } = useProfile();
-  const [selectedChildId, setSelectedChildId] = useState('STU-1001');
+export default function ParentClient({ initialProfile, data }) {
+  const { lang, tr, showToast } = useApp();
+  const { profile } = useProfile(initialProfile);
+  const router = useRouter();
+  const children = data?.children || [];
+  const [selectedChildId, setSelectedChildId] = useState(children[0]?.id || '');
   const [tab, setTab] = useState('overview');
   const [msgOpen, setMsgOpen] = useState(false);
   const [msgText, setMsgText] = useState('');
+  const [paying, setPaying] = useState(false);
 
   const ur = lang === 'ur';
-  const childMeta = CHILDREN.find((c) => c.id === selectedChildId) || CHILDREN[0];
-  const studentRec = students.find((s) => s.id === selectedChildId) || { attendancePct: 94, avgMarks: 91 };
-  const childFee = fees.find((f) => f.studentName === childMeta.name);
-  const childResults = results.filter((r) => r.studentName === childMeta.name);
-  const childHomework = homework.filter((h) => h.section === childMeta.section);
-  const pendingHomework = childHomework.filter((h) => h.status !== 'Submitted').length;
-  const guardianName = profile?.full_name || 'Rashid Raza';
+  const childMeta = children.find((c) => c.id === selectedChildId) || children[0] || null;
+  const childResults = childMeta?.results || [];
+  const childFee = childMeta?.fees.find((f) => f.status !== 'Paid') || childMeta?.fees[0] || null;
+  const childHomework = childMeta?.homework || [];
+  const pendingHomework = childMeta?.pendingHomework || 0;
+  const allFees = children.flatMap((c) => c.fees);
+  const notices = data?.notices || [];
+  const guardianName = profile?.full_name || 'Parent';
   const firstName = guardianName.split(' ')[0];
+
+  async function payChallan() {
+    if (!childFee) return;
+    setPaying(true);
+    try {
+      const res = await fetch('/api/fees/pay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invoiceId: childFee.id, paymentMethod: 'Parent Portal' }),
+      });
+      if (!res.ok) throw new Error('payment failed');
+      showToast(ur ? 'فیس ادا ہو گئی' : `Fee paid for ${childMeta.name}`);
+      router.refresh();
+    } catch {
+      showToast(ur ? 'ادائیگی مکمل نہیں ہو سکی' : 'Payment could not be completed');
+    } finally {
+      setPaying(false);
+    }
+  }
 
   const NAV_ITEMS = [
     { key: 'overview', icon: 'home', label: ur ? 'والدین ڈیش بورڈ' : 'Parent Home' },
@@ -57,14 +75,38 @@ export default function ParentClient() {
     showToast(ur ? `${childMeta.teacher} کو پیغام بھیج دیا گیا!` : `Message delivered to ${childMeta.teacher}!`);
   };
 
-  const progressItems = (childResults.length ? childResults : [
-    { subject: 'Mathematics', marks: 92, total: 100 },
-    { subject: 'Science', marks: 88, total: 100 },
-    { subject: 'English', marks: 85, total: 100 },
-  ]).slice(0, 4).map((r) => ({
+  const progressItems = childResults.slice(0, 4).map((r) => ({
     label: r.subject,
     pct: Math.round((Number(r.marks) / Number(r.total || 100)) * 100),
   }));
+
+  if (!childMeta) {
+    return (
+      <DashboardLayout
+        items={NAV_ITEMS}
+        activeKey={tab}
+        onSelect={setTab}
+        who={guardianName}
+        roleLabel={ur ? 'سرپرست / والدین' : 'Parent Account'}
+        avatarTone="blue"
+      >
+        <Panel
+          eyebrow={ur ? 'رابطہ' : 'Linkage'}
+          title={ur ? 'ابھی کوئی بچہ منسلک نہیں' : 'No children linked yet'}
+        >
+          <p style={{ color: 'var(--muted)', marginTop: 0 }}>
+            {ur
+              ? 'اسکول آفس سے رابطہ کریں تاکہ آپ کے بچوں کے ریکارڈ آپ کے اکاؤنٹ سے منسلک کیے جائیں۔'
+              : 'Your account is active, but the school office has not linked any student records to it yet.'}
+          </p>
+          <Link href="/contact" className="btn">
+            {ur ? 'اسکول سے رابطہ' : 'Contact the school'}
+            <Icon name="arrowRight" size={15} flipRtl />
+          </Link>
+        </Panel>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout
@@ -98,9 +140,9 @@ export default function ParentClient() {
       >
         <div className="ph-meta">
           <span className="ph-chip gold">
-            <Icon name="users" size={14} /> {ur ? '2 بچے' : '2 children'}
+            <Icon name="users" size={14} /> {ur ? `${data.childrenCount} بچے` : `${data.childrenCount} children`}
           </span>
-          {CHILDREN.map((c) => (
+          {children.map((c) => (
             <button
               key={c.id}
               type="button"
@@ -135,9 +177,9 @@ export default function ParentClient() {
           tone="blue"
           icon="clock"
           label={ur ? 'حاضری' : 'Attendance'}
-          note={`${childMeta.className} · ${childMeta.section}`}
+          note={`${childMeta.className} · ${childMeta.sectionLabel}`}
         >
-          <ProgressRing value={studentRec.attendancePct} size={78} label="Attendance" />
+          <ProgressRing value={childMeta.attendancePct} size={78} label="Attendance" />
         </StatTile>
         <StatTile
           tone="gold"
@@ -196,11 +238,7 @@ export default function ParentClient() {
             action={<Badge tone="purple">{childMeta.className}</Badge>}
           >
             <div className="portal-list">
-              {(childResults.length ? childResults : [
-                { id: 'r1', subject: 'Mathematics', term: 'Final Term', marks: 92, total: 100, grade: 'A+' },
-                { id: 'r2', subject: 'Science', term: 'Final Term', marks: 88, total: 100, grade: 'A' },
-                { id: 'r3', subject: 'English', term: 'Final Term', marks: 85, total: 100, grade: 'A' },
-              ]).slice(0, 4).map((r) => (
+              {childResults.slice(0, 4).map((r) => (
                 <PortalRow
                   key={r.id}
                   mark={r.subject.charAt(0)}
@@ -264,9 +302,9 @@ export default function ParentClient() {
           action={<Badge tone="purple">{childMeta.className}</Badge>}
         >
           <div className="portal-stats" style={{ marginTop: 0 }}>
-            <StatTile icon="chart" label={ur ? 'اوسط نمبر' : 'Average'} value={`${studentRec.avgMarks || 91}%`} tone="blue" />
+            <StatTile icon="chart" label={ur ? 'اوسط نمبر' : 'Average'} value={`${childMeta.avgMarks || 0}%`} tone="blue" />
             <StatTile icon="award" label={ur ? 'بہترین مضمون' : 'Best subject'} value={childResults[0]?.subject || 'Maths'} tone="gold" />
-            <StatTile icon="checkCircle" label={ur ? 'حاضری' : 'Attendance'} value={`${studentRec.attendancePct}%`} tone="green" />
+            <StatTile icon="checkCircle" label={ur ? 'حاضری' : 'Attendance'} value={`${childMeta.attendancePct}%`} tone="green" />
           </div>
           <Table
             columns={[
@@ -294,17 +332,12 @@ export default function ParentClient() {
               { key: 'amount', label: 'Amount', numeric: true, render: (r) => <span className="num">Rs. {r.amount.toLocaleString()}</span> },
               { key: 'status', label: 'Status', render: (r) => <Badge tone={r.status === 'Paid' ? 'green' : r.status === 'Overdue' ? 'red' : 'amber'}>{r.status}</Badge> },
             ]}
-            rows={fees.filter((f) => CHILDREN.some((c) => c.name === f.studentName))}
+            rows={allFees}
           />
           {childFee && childFee.status !== 'Paid' && (
             <div style={{ marginTop: 16 }}>
-              <Button
-                onClick={() => {
-                  recordFeePayment(childFee.id, 'Parent Portal');
-                  showToast(`Fee paid for ${childMeta.name}`);
-                }}
-              >
-                <Icon name="wallet" size={16} /> Pay {childFee.month} challan
+              <Button onClick={payChallan} disabled={paying}>
+                <Icon name="wallet" size={16} /> {paying ? (ur ? 'ادائیگی جاری ہے…' : 'Processing…') : `${ur ? 'ادا کریں' : 'Pay'} ${childFee.month} ${ur ? 'چالان' : 'challan'}`}
               </Button>
             </div>
           )}

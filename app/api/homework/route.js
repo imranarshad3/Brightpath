@@ -4,6 +4,8 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
+const AUTHOR_ROLES = new Set(['teacher', 'admin', 'principal']);
+
 export async function GET() {
   try {
     const profile = await getCurrentProfile();
@@ -42,5 +44,55 @@ export async function GET() {
   } catch (err) {
     console.error('GET /api/homework', err);
     return NextResponse.json({ error: 'homework_unavailable' }, { status: 500 });
+  }
+}
+
+export async function POST(request) {
+  try {
+    const profile = await getCurrentProfile();
+    if (!profile) {
+      return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+    }
+    if (!AUTHOR_ROLES.has(profile.role)) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const section = String(body.section || 'Middle');
+    const className = String(body.className || '').trim();
+    const subject = String(body.subject || '').trim();
+    const title = String(body.title || '').trim();
+    const dueDate = String(body.dueDate || '').trim();
+
+    if (!className || !subject || !title) {
+      return NextResponse.json({ error: 'missing_fields' }, { status: 400 });
+    }
+    if (!['Primary', 'Middle', 'Secondary'].includes(section)) {
+      return NextResponse.json({ error: 'invalid_section' }, { status: 400 });
+    }
+
+    const db = supabaseAdmin();
+    const { data, error } = await db
+      .from('homework')
+      .insert({
+        class_name: className,
+        section,
+        subject,
+        title,
+        title_ur: body.titleUr || null,
+        due_date: dueDate || new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10),
+        created_by: profile.full_name || 'Faculty',
+        teacher_id: profile.id,
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    // Students in the class can see it straight away in their portal.
+    return NextResponse.json({ homework: data }, { status: 201 });
+  } catch (err) {
+    console.error('POST /api/homework', err);
+    return NextResponse.json({ error: 'create_failed' }, { status: 500 });
   }
 }

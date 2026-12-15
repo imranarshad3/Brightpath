@@ -1,9 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
 import Sidebar from '../../components/Sidebar';
+import AdmissionWorkflow from '../../components/AdmissionWorkflow';
 import StatCard from '../../components/StatCard';
 import {
   Badge,
@@ -22,6 +24,9 @@ import {
   Table,
 } from '../../components/ui';
 import { EXAM_SCHEDULE_SECONDARY, ROLE_PERMISSIONS } from '@/lib/schoolData';
+import { useProfile } from '../../lib/useProfile';
+
+const EMPTY = [];
 
 const WEEK_DATA = [
   { label: 'Mon', primary: 94, secondary: 6 },
@@ -32,22 +37,54 @@ const WEEK_DATA = [
   { label: 'Sat', primary: 89, secondary: 11 },
 ];
 
-export default function AdminClient() {
-  const {
-    lang,
-    tr,
-    students,
-    addStudent,
-    updateStudent,
-    deleteStudent,
-    teachers,
-    addTeacher,
-    parents,
-    fees,
-    recordFeePayment,
-    notices,
-    showToast,
-  } = useApp();
+export default function AdminClient({ initialProfile, data }) {
+  const { lang, tr, showToast } = useApp();
+  const router = useRouter();
+  const { profile } = useProfile(initialProfile);
+  const students = data?.students || EMPTY;
+  const teachers = data?.teachers || EMPTY;
+  const parents = data?.parents || EMPTY;
+  const fees = data?.fees || EMPTY;
+  const notices = data?.notices || EMPTY;
+
+  async function callApi(url, method, body) {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!res.ok) throw new Error(`${method} ${url} failed`);
+    router.refresh();
+  }
+
+  const addStudent = (form) =>
+    callApi('/api/profiles', 'POST', {
+      role: 'student',
+      name: form.name,
+      className: form.className,
+      section: form.section,
+      phone: form.phone,
+    });
+
+  const updateStudent = (id, form) =>
+    callApi(`/api/profiles/${id}`, 'PATCH', {
+      name: form.name,
+      className: form.className,
+      section: form.section,
+      phone: form.phone,
+    });
+
+  const deleteStudent = (id) => callApi(`/api/profiles/${id}`, 'DELETE');
+
+  const addTeacher = (form) =>
+    callApi('/api/profiles', 'POST', {
+      role: 'teacher',
+      name: form.name,
+      email: form.email,
+    });
+
+  const recordFeePayment = (id, method) =>
+    callApi('/api/fees/pay', 'POST', { invoiceId: id, paymentMethod: method });
 
   const [activeTab, setActiveTab] = useState('overview');
   const [query, setQuery] = useState('');
@@ -105,29 +142,37 @@ export default function AdminClient() {
     setStudentModalOpen(true);
   };
 
-  const saveStudent = (e) => {
+  const saveStudent = async (e) => {
     e.preventDefault();
     if (!stuForm.name.trim()) {
       showToast(lang === 'ur' ? 'طالب علم کا نام درج کریں' : 'Student name is required');
       return;
     }
-    if (editingStudent) {
-      updateStudent(editingStudent.id, stuForm);
-      showToast(lang === 'ur' ? `${stuForm.name} کا ریکارڈ اپ ڈیٹ ہو گیا` : `Updated ${stuForm.name}`);
-    } else {
-      addStudent({ ...stuForm, attendancePct: 95, feeStatus: 'Paid', avgMarks: 88 });
-      showToast(lang === 'ur' ? `${stuForm.name} کو داخل کر لیا گیا` : `Enrolled ${stuForm.name}`);
+    try {
+      if (editingStudent) {
+        await updateStudent(editingStudent.id, stuForm);
+        showToast(lang === 'ur' ? `${stuForm.name} کا ریکارڈ اپ ڈیٹ ہو گیا` : `Updated ${stuForm.name}`);
+      } else {
+        await addStudent(stuForm);
+        showToast(lang === 'ur' ? `${stuForm.name} کو داخل کر لیا گیا` : `Enrolled ${stuForm.name}`);
+      }
+      setStudentModalOpen(false);
+    } catch {
+      showToast(lang === 'ur' ? 'ریکارڈ محفوظ نہیں ہو سکا' : 'Could not save the record');
     }
-    setStudentModalOpen(false);
   };
 
-  const saveTeacher = (e) => {
+  const saveTeacher = async (e) => {
     e.preventDefault();
     if (!tchForm.name.trim()) return;
-    addTeacher({ ...tchForm, status: 'Active' });
-    setTeacherModalOpen(false);
-    setTchForm({ name: '', subject: 'Mathematics', classes: 'Class 7-A', email: '' });
-    showToast(lang === 'ur' ? 'نیا استاد شامل کر لیا گیا' : `Added ${tchForm.name} to faculty`);
+    try {
+      await addTeacher(tchForm);
+      setTeacherModalOpen(false);
+      setTchForm({ name: '', subject: 'Mathematics', classes: 'Class 7-A', email: '' });
+      showToast(lang === 'ur' ? 'نیا استاد شامل کر لیا گیا' : `Added ${tchForm.name} to faculty`);
+    } catch {
+      showToast(lang === 'ur' ? 'استاد شامل نہیں ہو سکا' : 'Could not add the teacher');
+    }
   };
 
   const studentColumns = [
@@ -175,7 +220,7 @@ export default function AdminClient() {
         <Sidebar
           activeTab={activeTab}
           onTabChange={setActiveTab}
-          who="Tariq Mehmood"
+          who={profile?.full_name || 'Admin'}
           role={lang === 'ur' ? 'ایڈمن / مالک' : 'Admin / Owner'}
         />
 
@@ -204,10 +249,10 @@ export default function AdminClient() {
           </div>
 
           <div className="stat-row">
-            <StatCard label={lang === 'ur' ? 'کل طلبہ' : 'Total Students'} value={(2440 + students.length).toLocaleString()} delta="↑ 12%" icon="users" tile="tile-purple" />
-            <StatCard label={lang === 'ur' ? 'آج کی حاضری' : "Today's Attendance"} value={`${avgAttendance}%`} delta="↑ 2%" icon="checkCircle" tile="tile-green" />
-            <StatCard label={lang === 'ur' ? 'فیس وصولی' : 'Fee Collection'} value={`Rs. ${collectedFees.toLocaleString()}`} delta="↑ 18%" icon="wallet" tile="tile-amber" />
-            <StatCard label={lang === 'ur' ? 'فیس نادہندگان' : 'Fee Defaulters'} value={340 + pendingFees.length} delta="↓ 5%" deltaType="down" icon="alertTriangle" tile="tile-red" />
+            <StatCard label={lang === 'ur' ? 'کل طلبہ' : 'Total Students'} value={students.length.toLocaleString()} icon="users" tile="tile-purple" />
+            <StatCard label={lang === 'ur' ? 'اوسط حاضری' : 'Average Attendance'} value={`${avgAttendance}%`} icon="checkCircle" tile="tile-green" />
+            <StatCard label={lang === 'ur' ? 'فیس وصولی' : 'Fee Collection'} value={`Rs. ${collectedFees.toLocaleString()}`} icon="wallet" tile="tile-amber" />
+            <StatCard label={lang === 'ur' ? 'فیس نادہندگان' : 'Fee Defaulters'} value={pendingFees.length} icon="alertTriangle" tile="tile-red" />
           </div>
 
           {activeTab === 'overview' && (
@@ -216,7 +261,7 @@ export default function AdminClient() {
                 <Card className="chart-card">
                   <h3 style={{ marginBottom: 12 }}>{lang === 'ur' ? 'ہفتہ وار حاضری' : 'Weekly Attendance'}</h3>
                   <BarChart
-                    data={WEEK_DATA}
+                    data={data?.weeklyAttendance?.length ? data.weeklyAttendance : WEEK_DATA}
                     primaryLabel={lang === 'ur' ? 'حاضر' : 'Present'}
                     secondaryLabel={lang === 'ur' ? 'غیر حاضر' : 'Absent'}
                   />
@@ -232,15 +277,15 @@ export default function AdminClient() {
                   <div className="list-stack">
                     <div className="warn-row red">
                       <Icon name="alertTriangle" size={18} />
-                      <span><b className="num">{340 + pendingFees.length}</b> {lang === 'ur' ? 'طلبہ کی فیس واجب الادا ہے' : 'Students have pending fees'}</span>
+                      <span><b className="num">{pendingFees.length}</b> {lang === 'ur' ? 'طلبہ کی فیس واجب الادا ہے' : 'Students have pending fees'}</span>
                     </div>
                     <div className="warn-row amber">
                       <Icon name="alertTriangle" size={18} />
-                      <span><b className="num">12</b> {lang === 'ur' ? 'طلبہ 3 دن سے غیر حاضر' : 'Students absent for 3 days'}</span>
+                      <span><b className="num">{data?.counts?.lowAttendance ?? 0}</b> {lang === 'ur' ? 'طلبہ کی حاضری 85% سے کم ہے' : 'Students below 85% attendance'}</span>
                     </div>
                     <div className="warn-row red">
                       <Icon name="alertTriangle" size={18} />
-                      <span><b className="num">5</b> {lang === 'ur' ? 'ٹیسٹ پیپرز چیک نہیں ہوئے' : 'Test papers not checked'}</span>
+                      <span><b className="num">{data?.counts?.overdueFees ?? 0}</b> {lang === 'ur' ? 'چالان واجب الادا ہیں' : 'Invoices are overdue'}</span>
                     </div>
                   </div>
                 </Card>
@@ -386,9 +431,13 @@ export default function AdminClient() {
                       ) : (
                         <Button
                           size="sm"
-                          onClick={() => {
-                            recordFeePayment(r.id, 'Admin Desk');
-                            showToast(`Marked ${r.id} Paid`);
+                          onClick={async () => {
+                            try {
+                              await recordFeePayment(r.id, 'Admin Desk');
+                              showToast(`Marked ${r.invoiceNo || r.id} Paid`);
+                            } catch {
+                              showToast('Could not mark the invoice paid');
+                            }
                           }}
                         >
                           Mark Paid
@@ -457,6 +506,8 @@ export default function AdminClient() {
               />
             </Card>
           )}
+
+          {activeTab === 'admissions' && <AdmissionWorkflow />}
 
           {activeTab === 'settings' && (
             <Card>
@@ -603,10 +654,14 @@ export default function AdminClient() {
         confirmLabel={lang === 'ur' ? 'حذف کریں' : 'Delete'}
         cancelLabel={lang === 'ur' ? 'منسوخ' : 'Cancel'}
         danger
-        onConfirm={() => {
-          if (deleteTarget) {
-            deleteStudent(deleteTarget.id);
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          try {
+            await deleteStudent(deleteTarget.id);
             showToast(`Removed ${deleteTarget.name}`);
+            setDeleteTarget(null);
+          } catch {
+            showToast('Could not remove the student');
           }
         }}
       />

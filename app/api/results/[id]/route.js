@@ -1,0 +1,61 @@
+import { NextResponse } from 'next/server';
+import { getCurrentProfile } from '@/lib/auth';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+
+export const dynamic = 'force-dynamic';
+
+const STAFF_ROLES = new Set(['teacher', 'admin', 'principal']);
+
+function gradeFor(marks, total) {
+  const pct = total > 0 ? (marks / total) * 100 : 0;
+  if (pct >= 90) return 'A+';
+  if (pct >= 80) return 'A';
+  if (pct >= 70) return 'B';
+  if (pct >= 60) return 'C';
+  if (pct >= 50) return 'D';
+  return 'E';
+}
+
+export async function PATCH(request, { params }) {
+  try {
+    const profile = await getCurrentProfile();
+    if (!profile) {
+      return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+    }
+    if (!STAFF_ROLES.has(profile.role)) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+
+    const { id } = await params;
+    const body = await request.json().catch(() => ({}));
+    const marks = Number(body.marks);
+    if (!Number.isFinite(marks) || marks < 0) {
+      return NextResponse.json({ error: 'invalid_marks' }, { status: 400 });
+    }
+
+    const db = supabaseAdmin();
+    const { data: existing, error: readError } = await db
+      .from('results')
+      .select('id, total')
+      .eq('id', id)
+      .maybeSingle();
+    if (readError) throw readError;
+    if (!existing) {
+      return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    }
+
+    const total = Number(existing.total) || 100;
+    const { data, error } = await db
+      .from('results')
+      .update({ marks, grade: gradeFor(marks, total) })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw error;
+
+    return NextResponse.json({ result: data });
+  } catch (err) {
+    console.error('PATCH /api/results/[id]', err);
+    return NextResponse.json({ error: 'update_failed' }, { status: 500 });
+  }
+}

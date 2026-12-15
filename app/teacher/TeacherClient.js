@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useApp } from '../../components/AppProvider';
 import DashboardLayout from '../../components/DashboardLayout';
 import Icon from '../../components/Icons';
@@ -25,29 +26,72 @@ import {
 } from '../../components/ui';
 import { useProfile } from '../../lib/useProfile';
 
-export default function TeacherClient() {
-  const {
-    lang,
-    tr,
-    students,
-    homework,
-    addHomework,
-    lectures,
-    addLecture,
-    results,
-    updateResultMarks,
-    showToast,
-  } = useApp();
+const EMPTY = [];
+
+const isoInDays = (days) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+export default function TeacherClient({ initialProfile, data }) {
+  const { lang, tr, showToast } = useApp();
+  const router = useRouter();
+  const students = data?.students || EMPTY;
+  const homework = data?.homework || EMPTY;
+  const lectures = data?.lectures || EMPTY;
+  const results = data?.results || EMPTY;
 
   const [tab, setTab] = useState('overview');
   const [sectionFilter, setSectionFilter] = useState('All');
   const [hwOpen, setHwOpen] = useState(false);
-  const [hwForm, setHwForm] = useState({ section: 'Middle', className: 'Class 7-A', subject: 'Mathematics', title: '', due: '10 Dec 2026' });
+  const [hwForm, setHwForm] = useState({ section: 'Middle', className: 'Class 7-A', subject: 'Mathematics', title: '', due: isoInDays(5) });
   const [lecOpen, setLecOpen] = useState(false);
   const [lecForm, setLecForm] = useState({ level: 'Middle', subject: 'Mathematics', title: '', duration: '22:00' });
   const [editResult, setEditResult] = useState(null);
   const [markVal, setMarkVal] = useState(90);
-  const { profile } = useProfile();
+  const { profile } = useProfile(initialProfile);
+
+  async function addHomework(form) {
+    const res = await fetch('/api/homework', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        section: form.section,
+        className: form.className,
+        subject: form.subject,
+        title: form.title,
+        dueDate: form.due,
+      }),
+    });
+    if (!res.ok) throw new Error('assign failed');
+    router.refresh();
+  }
+
+  async function addLecture(form) {
+    const res = await fetch('/api/lessons', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        level: form.level,
+        subject: form.subject,
+        title: form.title,
+        duration: form.duration,
+      }),
+    });
+    if (!res.ok) throw new Error('publish failed');
+    router.refresh();
+  }
+
+  async function updateResultMarks(id, marks) {
+    const res = await fetch(`/api/results/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ marks: Number(marks) }),
+    });
+    if (!res.ok) throw new Error('marks failed');
+    router.refresh();
+  }
   const avgAttendance = Math.round(
     students.reduce((sum, s) => sum + (s.attendancePct || 0), 0) / Math.max(1, students.length)
   );
@@ -68,40 +112,52 @@ export default function TeacherClient() {
     return students.filter((s) => s.section === sectionFilter);
   }, [students, sectionFilter]);
 
-  const submitHw = (e) => {
+  const submitHw = async (e) => {
     e.preventDefault();
     if (!hwForm.title.trim()) {
       showToast(lang === 'ur' ? 'ہوم ورک کا عنوان درج کریں' : 'Enter homework title');
       return;
     }
-    addHomework(hwForm);
-    setHwOpen(false);
-    setHwForm({ section: 'Middle', className: 'Class 7-A', subject: 'Mathematics', title: '', due: '10 Dec 2026' });
-    showToast(lang === 'ur' ? 'نیا ہوم ورک تفویض کر دیا گیا!' : 'Homework assigned and synced to student portals!');
+    try {
+      await addHomework(hwForm);
+      setHwOpen(false);
+      setHwForm({ section: 'Middle', className: 'Class 7-A', subject: 'Mathematics', title: '', due: isoInDays(5) });
+      showToast(lang === 'ur' ? 'نیا ہوم ورک تفویض کر دیا گیا!' : 'Homework assigned and synced to student portals!');
+    } catch {
+      showToast(lang === 'ur' ? 'ہوم ورک محفوظ نہیں ہو سکا' : 'Homework could not be saved');
+    }
   };
 
-  const submitLec = (e) => {
+  const submitLec = async (e) => {
     e.preventDefault();
     if (!lecForm.title.trim()) {
       showToast(lang === 'ur' ? 'لیکچر کا عنوان درج کریں' : 'Enter lecture title');
       return;
     }
-    addLecture({ ...lecForm, teacher: 'Ms. Hina Tariq' });
-    setLecOpen(false);
-    setLecForm({ level: 'Middle', subject: 'Mathematics', title: '', duration: '22:00' });
-    showToast(lang === 'ur' ? 'ریکارڈڈ لیکچر شائع ہو گیا!' : 'Lecture published to student LMS!');
+    try {
+      await addLecture(lecForm);
+      setLecOpen(false);
+      setLecForm({ level: 'Middle', subject: 'Mathematics', title: '', duration: '22:00' });
+      showToast(lang === 'ur' ? 'ریکارڈڈ لیکچر شائع ہو گیا!' : 'Lecture published to student LMS!');
+    } catch {
+      showToast(lang === 'ur' ? 'لیکچر شائع نہیں ہو سکا' : 'Lecture could not be published');
+    }
   };
 
-  const submitMarks = (e) => {
+  const submitMarks = async (e) => {
     e.preventDefault();
     if (!editResult) return;
-    updateResultMarks(editResult.id, markVal);
-    showToast(
-      lang === 'ur'
-        ? `${editResult.studentName} کے نمبر اپ ڈیٹ ہو گئے`
-        : `Saved marks for ${editResult.studentName} (${markVal}/100)`
-    );
-    setEditResult(null);
+    try {
+      await updateResultMarks(editResult.id, markVal);
+      showToast(
+        lang === 'ur'
+          ? `${editResult.studentName} کے نمبر اپ ڈیٹ ہو گئے`
+          : `Saved marks for ${editResult.studentName} (${markVal}/100)`
+      );
+      setEditResult(null);
+    } catch {
+      showToast(lang === 'ur' ? 'نمبر محفوظ نہیں ہو سکے' : 'Marks could not be saved');
+    }
   };
 
   return (
@@ -109,7 +165,7 @@ export default function TeacherClient() {
       items={NAV_ITEMS}
       activeKey={tab}
       onSelect={setTab}
-      who={profile?.full_name || 'Ms. Hina Tariq'}
+      who={profile?.full_name || 'Faculty'}
       roleLabel={lang === 'ur' ? 'ریاضی فیکلٹی' : 'Mathematics Faculty'}
       avatarTone="purple"
     >
@@ -124,7 +180,12 @@ export default function TeacherClient() {
         chips={[
           { icon: 'users', label: `${students.length} ${lang === 'ur' ? 'طلبہ' : 'students'}` },
           { icon: 'clipboard', label: `${homework.filter((h) => h.status === 'Pending').length} ${lang === 'ur' ? 'زیرِ جائزہ' : 'awaiting review'}`, gold: true },
-          { icon: 'clock', label: lang === 'ur' ? 'پہلی کلاس 08:30' : 'First period 08:30' },
+          {
+            icon: 'clock',
+            label: (data?.todaySchedule || [])[0]
+              ? `${lang === 'ur' ? 'پہلی کلاس' : 'First period'} ${(data.todaySchedule[0].time)}`
+              : lang === 'ur' ? 'آج کوئی کلاس نہیں' : 'No classes today',
+          },
         ]}
         actions={
           <>
@@ -184,45 +245,39 @@ export default function TeacherClient() {
             }
           >
             <div className="portal-list">
-              <PortalRow
-                time="08:30"
-                timeLabel="AM"
-                title={lang === 'ur' ? 'ریاضی · کلاس 4-A' : 'Mathematics · Class 4-A'}
-                meta={
-                  <>
-                    <span>Room 104</span>
-                    <span>Fractions &amp; Shapes</span>
-                    <Badge tone="purple">Primary</Badge>
-                  </>
-                }
-                action={<Badge tone="green">{lang === 'ur' ? 'تیار' : 'Ready'}</Badge>}
-              />
-              <PortalRow
-                time="10:15"
-                timeLabel="AM"
-                title={lang === 'ur' ? 'ریاضی · کلاس 7-A' : 'Mathematics · Class 7-A'}
-                meta={
-                  <>
-                    <span>Room 202</span>
-                    <span>Linear Algebra · Ch 5</span>
-                    <Badge tone="blue">Middle</Badge>
-                  </>
-                }
-                action={<Badge tone="green">{lang === 'ur' ? 'تیار' : 'Ready'}</Badge>}
-              />
-              <PortalRow
-                time="12:00"
-                timeLabel="PM"
-                title={lang === 'ur' ? 'میٹرک ریاضی لیب · کلاس 10-A' : 'Matric Math Lab · Class 10-A'}
-                meta={
-                  <>
-                    <span>Room 305</span>
-                    <span>Trigonometry past papers</span>
-                    <Badge tone="green">Secondary</Badge>
-                  </>
-                }
-                action={<Badge tone="amber">{lang === 'ur' ? 'تیاری' : 'Prep'}</Badge>}
-              />
+              {!(data?.todaySchedule || []).length && (
+                <p style={{ color: 'var(--muted)', margin: 0 }}>
+                  {lang === 'ur'
+                    ? 'آج کے لیے کوئی تدریسی دورانیہ شیڈول نہیں ہے۔'
+                    : 'No teaching periods are scheduled for today.'}
+                </p>
+              )}
+              {(data?.todaySchedule || []).map((slot) => (
+                <PortalRow
+                  key={`${slot.time}-${slot.className}`}
+                  time={slot.time}
+                  timeLabel={slot.timeLabel}
+                  title={slot.title}
+                  meta={
+                    <>
+                      <span>{slot.room}</span>
+                      <span>{slot.subject}</span>
+                      <Badge
+                        tone={
+                          slot.section === 'Primary'
+                            ? 'purple'
+                            : slot.section === 'Middle'
+                              ? 'blue'
+                              : 'green'
+                        }
+                      >
+                        {slot.section}
+                      </Badge>
+                    </>
+                  }
+                  action={<Badge tone="green">{lang === 'ur' ? 'تیار' : 'Ready'}</Badge>}
+                />
+              ))}
             </div>
             <div style={{ marginTop: 18 }}>
               <PortalNote title={lang === 'ur' ? 'آج کی توجہ' : "Today's focus"}>
@@ -421,7 +476,7 @@ export default function TeacherClient() {
               <Input id="hw-sub" value={hwForm.subject} onChange={(e) => setHwForm({ ...hwForm, subject: e.target.value })} />
             </FormField>
             <FormField label="Due Date" htmlFor="hw-due">
-              <Input id="hw-due" value={hwForm.due} onChange={(e) => setHwForm({ ...hwForm, due: e.target.value })} />
+              <Input id="hw-due" type="date" value={hwForm.due} onChange={(e) => setHwForm({ ...hwForm, due: e.target.value })} />
             </FormField>
           </div>
           <FormField label="Assignment Instructions" htmlFor="hw-title" required>

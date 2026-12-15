@@ -1,29 +1,27 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useApp } from '../../components/AppProvider';
 import { Button, Card, FilterChips, Table } from '../../components/ui';
 import { TIMETABLE, TIMETABLE_DAYS, TIMETABLE_SLOTS } from '@/lib/schoolData';
 
-const ROLE_VIEW = { teacher: 'Teacher', 'student-primary': 'Primary', 'student-secondary': 'Secondary' };
-
-export default function TimetableClient() {
-  const { lang, tr, user } = useApp();
+export default function TimetableClient({ data }) {
+  const { lang, tr } = useApp();
   const ur = lang === 'ur';
-  const [view, setView] = useState('Middle');
+  const [view, setView] = useState(data?.defaultView || 'Middle');
 
-  // the signed-in role is only known after the provider reads it from storage
-  useEffect(() => {
-    setView(ROLE_VIEW[user?.role] || 'Middle');
-  }, [user?.role]);
+  const live = data?.timetables;
+  const views = live
+    ? Object.entries(live).map(([value, t]) => ({ value, label: t.label }))
+    : [
+        { value: 'Primary', label: ur ? 'پرائمری (جماعت 4-A)' : 'Primary (Class 4-A)' },
+        { value: 'Middle', label: ur ? 'مڈل (جماعت 7-A)' : 'Middle (Class 7-A)' },
+        { value: 'Secondary', label: ur ? 'سیکنڈری (جماعت 10-A)' : 'Secondary (Class 10-A)' },
+        { value: 'Teacher', label: ur ? 'استاد (ریاضی)' : 'Teacher (Mathematics)' },
+      ];
 
-  const views = [
-    { value: 'Primary', label: ur ? 'پرائمری (جماعت 4-A)' : 'Primary (Class 4-A)' },
-    { value: 'Middle', label: ur ? 'مڈل (جماعت 7-A)' : 'Middle (Class 7-A)' },
-    { value: 'Secondary', label: ur ? 'سیکنڈری (جماعت 10-A)' : 'Secondary (Class 10-A)' },
-    { value: 'Teacher', label: ur ? 'استاد (ریاضی)' : 'Teacher (Mathematics)' },
-  ];
-
-  const rows = TIMETABLE[view].map((cells, i) => ({ id: TIMETABLE_SLOTS[i], cells }));
+  const rows = live
+    ? (live[view]?.rows || []).map((row) => ({ id: row.time, cells: row.cells }))
+    : TIMETABLE[view].map((cells, i) => ({ id: TIMETABLE_SLOTS[i], cells }));
   const columns = [
     { key: 'id', label: ur ? 'وقت' : 'Time', render: (r) => <strong className="num">{r.id}</strong> },
     ...TIMETABLE_DAYS.map((d, i) => ({
@@ -51,7 +49,13 @@ export default function TimetableClient() {
             {ur ? 'پرنٹ کریں' : 'Print'}
           </Button>
         </div>
-        <Table columns={columns} rows={rows} />
+        {rows.length === 0 ? (
+          <p style={{ color: 'var(--muted)', margin: 0 }}>
+            {ur ? 'اس شیڈول کے لیے ابھی کوئی پیریڈ درج نہیں۔' : 'No periods have been scheduled for this view yet.'}
+          </p>
+        ) : (
+          <Table columns={columns} rows={rows} />
+        )}
       </Card>
     </div>
   );

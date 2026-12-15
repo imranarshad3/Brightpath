@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useClerk } from '@clerk/nextjs';
 import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
 import {
@@ -14,42 +14,65 @@ import {
   Input,
   Modal,
 } from '../../components/ui';
-import { ROLE_HOME_ROUTES } from '@/lib/schoolData';
+import { homeRouteFor } from '@/lib/schoolData';
 
-export default function ProfileClient() {
-  const router = useRouter();
-  const { lang, setLang, user, switchRole, updateUser, rolePresets, logout, showToast } = useApp();
+const ROLE_LABEL = {
+  student: 'Student',
+  parent: 'Parent / Guardian',
+  teacher: 'Faculty',
+  admin: 'Admin / Owner',
+  principal: 'Principal',
+  accountant: 'Accounts',
+};
+
+const SECTION_LABEL = {
+  primary: 'Primary (PG – Class 4)',
+  middle: 'Middle (Class 5 – 8)',
+  secondary: 'Secondary (Class 9 – 10)',
+};
+
+export default function ProfileClient({ initialProfile }) {
+  const clerk = useClerk();
+  const { lang, setLang, showToast } = useApp();
+
+  const [profile, setProfile] = useState(initialProfile);
   const [notifOn, setNotifOn] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
-  const [passOpen, setPassOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const [displayName, setDisplayName] = useState(user?.name || 'Ali Raza');
-  const [currPass, setCurrPass] = useState('');
-  const [newPass, setNewPass] = useState('');
+  const [displayName, setDisplayName] = useState(initialProfile?.full_name || '');
+  const [phone, setPhone] = useState(initialProfile?.phone || '');
 
-  const portalHref = ROLE_HOME_ROUTES[user?.role] || '/login';
+  const portalHref = homeRouteFor(profile);
+  const roleLabel = ROLE_LABEL[profile?.role] || 'Portal Member';
+  const sectionLabel = profile?.section ? SECTION_LABEL[profile.section] : null;
 
-  const handleProfileSave = (e) => {
+  async function handleProfileSave(e) {
     e.preventDefault();
-    if (!displayName.trim()) return;
-    updateUser({ name: displayName.trim() });
-    setEditOpen(false);
-    showToast(lang === 'ur' ? 'پروفائل اپ ڈیٹ ہو گئی!' : 'Profile details updated!');
-  };
-
-  const handlePasswordSave = (e) => {
-    e.preventDefault();
-    if (newPass.length < 6) {
-      showToast(lang === 'ur' ? 'نیا پاس ورڈ کم از کم 6 حروف کا ہو' : 'New password must be at least 6 chars');
+    if (!displayName.trim()) {
+      showToast(lang === 'ur' ? 'نام درج کریں' : 'Please enter your name');
       return;
     }
-    setPassOpen(false);
-    setCurrPass('');
-    setNewPass('');
-    showToast(lang === 'ur' ? 'پاس ورڈ تبدیل ہو گیا!' : 'Password changed successfully!');
-  };
+    setSaving(true);
+    try {
+      const res = await fetch('/api/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName: displayName.trim(), phone: phone.trim() }),
+      });
+      if (!res.ok) throw new Error('save failed');
+      const data = await res.json();
+      setProfile((prev) => ({ ...prev, ...data.profile }));
+      setEditOpen(false);
+      showToast(lang === 'ur' ? 'پروفائل اپ ڈیٹ ہو گئی!' : 'Profile details updated!');
+    } catch {
+      showToast(lang === 'ur' ? 'پروفائل محفوظ نہیں ہو سکی' : 'Profile could not be saved');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <div className="container page">
@@ -57,17 +80,19 @@ export default function ProfileClient() {
       <div className="profile-grid">
         <Card>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 8 }}>
-            <Avatar name={user?.name || 'BrightPath User'} size={76} tone="purple" />
-            <h2 style={{ fontSize: '1.25rem', marginTop: 6 }}>{user?.name || 'Guest User'}</h2>
+            <Avatar name={profile?.full_name || 'BrightPath User'} size={76} tone="purple" />
+            <h2 style={{ fontSize: '1.25rem', marginTop: 6 }}>{profile?.full_name || 'BrightPath User'}</h2>
             <div className="actions-row" style={{ justifyContent: 'center' }}>
-              <Badge tone="purple">{user?.subtitle || 'Portal Member'}</Badge>
-              <Badge tone={user?.authenticated ? 'green' : 'neutral'}>
-                {user?.authenticated
-                  ? lang === 'ur' ? 'فعال سیشن' : 'Active Session'
-                  : lang === 'ur' ? 'لاگ آؤٹ' : 'Signed Out'}
-              </Badge>
+              <Badge tone="purple">{roleLabel}</Badge>
+              <Badge tone="green">{lang === 'ur' ? 'فعال سیشن' : 'Active Session'}</Badge>
             </div>
-            {user?.email && <small style={{ color: 'var(--muted)', wordBreak: 'break-all' }}>{user.email}</small>}
+            {sectionLabel && <Badge tone="neutral">{sectionLabel}</Badge>}
+            {profile?.email && (
+              <small style={{ color: 'var(--muted)', wordBreak: 'break-all' }}>{profile.email}</small>
+            )}
+            {profile?.phone && (
+              <small style={{ color: 'var(--muted)' }} className="num">{profile.phone}</small>
+            )}
           </div>
         </Card>
 
@@ -76,13 +101,14 @@ export default function ProfileClient() {
             <div className="row-item">
               <div>
                 <strong>{lang === 'ur' ? 'پروفائل میں ترمیم' : 'Edit Profile Details'}</strong>
-                <small>{user?.name}</small>
+                <small>{profile?.full_name}</small>
               </div>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => {
-                  setDisplayName(user?.name || '');
+                  setDisplayName(profile?.full_name || '');
+                  setPhone(profile?.phone || '');
                   setEditOpen(true);
                 }}
               >
@@ -92,11 +118,15 @@ export default function ProfileClient() {
 
             <div className="row-item">
               <div>
-                <strong>{lang === 'ur' ? 'پاس ورڈ اور سیکیورٹی' : 'Change Password'}</strong>
-                <small>{lang === 'ur' ? 'آخری بار 14 دن پہلے تبدیل ہوا' : 'Last updated 14 days ago'}</small>
+                <strong>{lang === 'ur' ? 'اکاؤنٹ اور سیکیورٹی' : 'Account & Security'}</strong>
+                <small>
+                  {lang === 'ur'
+                    ? 'پاس ورڈ اور سائن اِن طریقے محفوظ طریقے سے منظم کریں'
+                    : 'Manage your password and sign-in methods securely'}
+                </small>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => setPassOpen(true)}>
-                <Icon name="lock" size={15} /> {lang === 'ur' ? 'تبدیل کریں' : 'Update'}
+              <Button variant="ghost" size="sm" onClick={() => clerk.openUserProfile()}>
+                <Icon name="lock" size={15} /> {lang === 'ur' ? 'منظم کریں' : 'Manage'}
               </Button>
             </div>
 
@@ -106,18 +136,10 @@ export default function ProfileClient() {
                 <small>{lang === 'ur' ? 'اردو (دائیں سے بائیں RTL)' : 'English (LTR)'}</small>
               </div>
               <div className="actions-row">
-                <Button
-                  variant={lang === 'en' ? 'primary' : 'ghost'}
-                  size="sm"
-                  onClick={() => setLang('en')}
-                >
+                <Button variant={lang === 'en' ? 'primary' : 'ghost'} size="sm" onClick={() => setLang('en')}>
                   English
                 </Button>
-                <Button
-                  variant={lang === 'ur' ? 'primary' : 'ghost'}
-                  size="sm"
-                  onClick={() => setLang('ur')}
-                >
+                <Button variant={lang === 'ur' ? 'primary' : 'ghost'} size="sm" onClick={() => setLang('ur')}>
                   اردو
                 </Button>
               </div>
@@ -164,97 +186,29 @@ export default function ProfileClient() {
               <Icon name="home" size={16} />
               {lang === 'ur' ? 'میرے پورٹل پر جائیں' : 'Open My Portal'}
             </Link>
-            <div className="actions-row">
-              <Button
-                variant="ghost"
-                onClick={() =>
-                  showToast(lang === 'ur' ? 'ترتیبات محفوظ ہو گئیں!' : 'Preferences saved!')
-                }
-              >
-                {lang === 'ur' ? 'محفوظ کریں' : 'Save Changes'}
-              </Button>
-              <Button variant="danger" onClick={() => setLogoutOpen(true)}>
-                <Icon name="logout" size={16} />
-                {lang === 'ur' ? 'لاگ آؤٹ' : 'Log Out'}
-              </Button>
-            </div>
-          </div>
-
-          <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '22px 0 16px' }} />
-          <p style={{ fontSize: '0.84rem', marginBottom: 10 }}>
-            {lang === 'ur' ? 'فوری کردار تبدیلی (Demo Role Switch):' : 'Quick Role Switch (Live Portal Preview):'}
-          </p>
-          <div className="chips" style={{ justifyContent: 'flex-start', marginBottom: 0 }}>
-            {Object.entries(rolePresets).map(([key, item]) => (
-              <button
-                key={key}
-                type="button"
-                className={user?.role === key ? 'active' : ''}
-                onClick={() => {
-                  switchRole(key);
-                  showToast(
-                    lang === 'ur' ? `${item.subtitle} منتخب ہو گیا` : `Switched to ${item.subtitle}`
-                  );
-                }}
-              >
-                {item.subtitle}
-              </button>
-            ))}
+            <Button variant="danger" onClick={() => setLogoutOpen(true)}>
+              <Icon name="logout" size={16} />
+              {lang === 'ur' ? 'لاگ آؤٹ' : 'Log Out'}
+            </Button>
           </div>
         </Card>
       </div>
 
-      <Modal
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        title={lang === 'ur' ? 'نام تبدیل کریں' : 'Edit Display Name'}
-      >
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title={lang === 'ur' ? 'پروفائل میں ترمیم' : 'Edit Profile'}>
         <form onSubmit={handleProfileSave}>
-          <FormField label={lang === 'ur' ? 'نام' : 'Display Name'} htmlFor="prof-name">
-            <Input
-              id="prof-name"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-            />
+          <FormField label={lang === 'ur' ? 'نام' : 'Full Name'} htmlFor="prof-name">
+            <Input id="prof-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+          </FormField>
+          <FormField label={lang === 'ur' ? 'فون نمبر' : 'Phone Number'} htmlFor="prof-phone">
+            <Input id="prof-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+92 300 1234567" />
           </FormField>
           <div className="actions-row" style={{ justifyContent: 'flex-end' }}>
-            <Button variant="ghost" onClick={() => setEditOpen(false)}>
+            <Button variant="ghost" onClick={() => setEditOpen(false)} disabled={saving}>
               {lang === 'ur' ? 'منسوخ' : 'Cancel'}
             </Button>
-            <Button type="submit">{lang === 'ur' ? 'محفوظ کریں' : 'Save'}</Button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal
-        open={passOpen}
-        onClose={() => setPassOpen(false)}
-        title={lang === 'ur' ? 'پاس ورڈ تبدیل کریں' : 'Update Password'}
-      >
-        <form onSubmit={handlePasswordSave}>
-          <FormField label={lang === 'ur' ? 'موجودہ پاس ورڈ' : 'Current Password'} htmlFor="cur-p">
-            <Input
-              id="cur-p"
-              type="password"
-              autoComplete="current-password"
-              value={currPass}
-              onChange={(e) => setCurrPass(e.target.value)}
-            />
-          </FormField>
-          <FormField label={lang === 'ur' ? 'نیا پاس ورڈ' : 'New Password'} htmlFor="new-p">
-            <Input
-              id="new-p"
-              type="password"
-              autoComplete="new-password"
-              value={newPass}
-              onChange={(e) => setNewPass(e.target.value)}
-            />
-          </FormField>
-          <div className="actions-row" style={{ justifyContent: 'flex-end' }}>
-            <Button variant="ghost" onClick={() => setPassOpen(false)}>
-              {lang === 'ur' ? 'منسوخ' : 'Cancel'}
+            <Button type="submit" disabled={saving}>
+              {saving ? (lang === 'ur' ? 'محفوظ ہو رہا ہے…' : 'Saving…') : lang === 'ur' ? 'محفوظ کریں' : 'Save'}
             </Button>
-            <Button type="submit">{lang === 'ur' ? 'اپ ڈیٹ کریں' : 'Update Password'}</Button>
           </div>
         </form>
       </Modal>
@@ -283,16 +237,15 @@ export default function ProfileClient() {
         title={lang === 'ur' ? 'اکاؤنٹ سے لاگ آؤٹ کریں؟' : 'Log out of BrightPath?'}
         message={
           lang === 'ur'
-            ? 'آپ کسی بھی وقت لاگ ان صفحے سے دوبارہ اپنا پورٹل منتخب کر سکتے ہیں۔'
-            : 'You can sign back into any role portal from the Login page anytime.'
+            ? 'آپ کسی بھی وقت لاگ ان صفحے سے دوبارہ اپنا پورٹل کھول سکتے ہیں۔'
+            : 'You can sign back in any time; your portal data stays exactly where you left it.'
         }
         confirmLabel={lang === 'ur' ? 'ہاں، لاگ آؤٹ کریں' : 'Log Out'}
         cancelLabel={lang === 'ur' ? 'منسوخ' : 'Cancel'}
         danger
         onConfirm={() => {
-          logout();
-          showToast(lang === 'ur' ? 'آپ لاگ آؤٹ ہو چکے ہیں۔' : 'Signed out successfully.');
-          router.push('/login');
+          setLogoutOpen(false);
+          clerk.signOut({ redirectUrl: '/' });
         }}
       />
     </div>

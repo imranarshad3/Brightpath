@@ -1,10 +1,18 @@
 import FeesClient from './FeesClient';
+import { requirePortal } from '@/lib/portal';
+import { getScopedFees } from '@/lib/queries/staff';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'Fee Status — BrightPath School & LMS',
-  description: 'Check student fee challans, pay dues, and download receipts.',
+  title: 'Fees & Challans — BrightPath School & LMS',
+  description: 'View monthly fee vouchers, complete digital payments, and download official school receipts.',
 };
 
-export default function FeesPage() {
-  return <FeesClient />;
+export default async function FeesPage() {
+  const profile = await requirePortal({
+    roles: ['student', 'parent', 'teacher', 'admin', 'principal', 'accountant'],
+  });
+  const data = await getScopedFees(profile);
+  return <FeesClient initialFees={data.fees} />;
 }

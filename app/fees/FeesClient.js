@@ -1,18 +1,32 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
 import StatCard from '../../components/StatCard';
 import { Badge, Button, Card, FilterChips, FormField, Modal, SearchBar, Select, Table } from '../../components/ui';
 
-export default function FeesClient() {
-  const { lang, fees, recordFeePayment, showToast } = useApp();
+export default function FeesClient({ initialFees = [] }) {
+  const { lang, showToast } = useApp();
+  const router = useRouter();
+  const fees = initialFees;
   const [filter, setFilter] = useState('All');
   const [query, setQuery] = useState('');
   const [payInvoice, setPayInvoice] = useState(null);
   const [receiptInvoice, setReceiptInvoice] = useState(null);
   const [method, setMethod] = useState('JazzCash');
+
+  async function recordFeePayment(id, paymentMethod) {
+    const res = await fetch('/api/fees/pay', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ invoiceId: id, paymentMethod }),
+    });
+    if (!res.ok) throw new Error('payment failed');
+    setPayInvoice(null);
+    router.refresh();
+  }
 
   const totals = useMemo(() => {
     const collected = fees.reduce((sum, f) => sum + f.paidAmount, 0);
@@ -30,7 +44,7 @@ export default function FeesClient() {
       if (!q) return true;
       return (
         f.studentName.toLowerCase().includes(q) ||
-        f.id.toLowerCase().includes(q) ||
+        f.invoiceNo.toLowerCase().includes(q) ||
         f.className.toLowerCase().includes(q)
       );
     });
@@ -46,7 +60,7 @@ export default function FeesClient() {
   const downloadReceipt = (inv) => {
     const text = [
       'BRIGHTPATH SCHOOL & LMS — FEE RECEIPT',
-      `Invoice: ${inv.id}`,
+      `Invoice: ${inv.invoiceNo}`,
       `Student: ${inv.studentName} (${inv.className})`,
       `Billing Month: ${inv.month}`,
       `Amount Paid: Rs. ${inv.amount.toLocaleString()}`,
@@ -58,14 +72,14 @@ export default function FeesClient() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${inv.id}-receipt.txt`;
+    a.download = `${inv.invoiceNo}-receipt.txt`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(lang === 'ur' ? 'فیس رسید ڈاؤن لوڈ ہو گئی!' : `Downloaded receipt ${inv.id}`);
+    showToast(lang === 'ur' ? 'فیس رسید ڈاؤن لوڈ ہو گئی!' : `Downloaded receipt ${inv.invoiceNo}`);
   };
 
   const columns = [
-    { key: 'id', label: lang === 'ur' ? 'رسید نمبر' : 'Invoice ID' },
+    { key: 'invoiceNo', label: lang === 'ur' ? 'رسید نمبر' : 'Invoice ID' },
     { key: 'studentName', label: lang === 'ur' ? 'طالب علم' : 'Student' },
     { key: 'className', label: lang === 'ur' ? 'جماعت' : 'Class' },
     { key: 'month', label: lang === 'ur' ? 'مہینہ' : 'Month' },
@@ -175,7 +189,7 @@ export default function FeesClient() {
             <div className="receipt-box" style={{ marginBottom: 16 }}>
               <div className="receipt-row">
                 <span>{lang === 'ur' ? 'انوائس' : 'Invoice'}</span>
-                <strong>{payInvoice.id}</strong>
+                <strong>{payInvoice.invoiceNo}</strong>
               </div>
               <div className="receipt-row">
                 <span>{lang === 'ur' ? 'طالب علم' : 'Student'}</span>
@@ -202,14 +216,17 @@ export default function FeesClient() {
               </Button>
               <Button
                 variant="green"
-                onClick={() => {
-                  recordFeePayment(payInvoice.id, method);
-                  showToast(
-                    lang === 'ur'
-                      ? `${payInvoice.studentName} کی فیس ادا ہو گئی!`
-                      : `Payment recorded for ${payInvoice.studentName} via ${method}`
-                  );
-                  setPayInvoice(null);
+                onClick={async () => {
+                  try {
+                    await recordFeePayment(payInvoice.id, method);
+                    showToast(
+                      lang === 'ur'
+                        ? `${payInvoice.studentName} کی فیس ادا ہو گئی!`
+                        : `Payment recorded for ${payInvoice.studentName} via ${method}`
+                    );
+                  } catch {
+                    showToast(lang === 'ur' ? 'ادائیگی مکمل نہیں ہو سکی' : 'Payment could not be completed');
+                  }
                 }}
               >
                 <Icon name="check" size={16} />
@@ -230,7 +247,7 @@ export default function FeesClient() {
             <div className="receipt-box">
               <div className="receipt-row">
                 <span>{lang === 'ur' ? 'انوائس نمبر' : 'Receipt No.'}</span>
-                <strong className="num">{receiptInvoice.id}</strong>
+                <strong className="num">{receiptInvoice.invoiceNo}</strong>
               </div>
               <div className="receipt-row">
                 <span>{lang === 'ur' ? 'طالب علم' : 'Student'}</span>
