@@ -15,20 +15,25 @@ import {
   Modal,
 } from '../../components/ui';
 import { homeRouteFor } from '@/lib/schoolData';
+import { SCHOOL_CONTACT } from '@/lib/siteConfig';
 
 const ROLE_LABEL = {
-  student: 'Student',
-  parent: 'Parent / Guardian',
-  teacher: 'Faculty',
-  admin: 'Admin / Owner',
-  principal: 'Principal',
-  accountant: 'Accounts',
-};
-
-const SECTION_LABEL = {
-  primary: 'Primary (PG – Class 4)',
-  middle: 'Middle (Class 5 – 8)',
-  secondary: 'Secondary (Class 9 – 10)',
+  en: {
+    student: 'Student',
+    parent: 'Parent / Guardian',
+    teacher: 'Faculty',
+    admin: 'Admin / Owner',
+    principal: 'Principal',
+    accountant: 'Accounts',
+  },
+  ur: {
+    student: 'طالب علم',
+    parent: 'والد / سرپرست',
+    teacher: 'فیکلٹی',
+    admin: 'ایڈمن / مالک',
+    principal: 'پرنسپل',
+    accountant: 'اکاؤنٹس',
+  },
 };
 
 export default function ProfileClient({ initialProfile }) {
@@ -36,7 +41,6 @@ export default function ProfileClient({ initialProfile }) {
   const { lang, setLang, showToast } = useApp();
 
   const [profile, setProfile] = useState(initialProfile);
-  const [notifOn, setNotifOn] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -46,8 +50,8 @@ export default function ProfileClient({ initialProfile }) {
   const [phone, setPhone] = useState(initialProfile?.phone || '');
 
   const portalHref = homeRouteFor(profile);
-  const roleLabel = ROLE_LABEL[profile?.role] || 'Portal Member';
-  const sectionLabel = profile?.section ? SECTION_LABEL[profile.section] : null;
+  const roleLabel = ROLE_LABEL[lang === 'ur' ? 'ur' : 'en'][profile?.role] || (lang === 'ur' ? 'پورٹل ممبر' : 'Portal Member');
+  const sectionLabel = profile?.section ? formatSectionLabel(profile.section, lang) : null;
 
   async function handleProfileSave(e) {
     e.preventDefault();
@@ -84,7 +88,7 @@ export default function ProfileClient({ initialProfile }) {
             <h2 style={{ fontSize: '1.25rem', marginTop: 6 }}>{profile?.full_name || 'BrightPath User'}</h2>
             <div className="actions-row" style={{ justifyContent: 'center' }}>
               <Badge tone="purple">{roleLabel}</Badge>
-              <Badge tone="green">{lang === 'ur' ? 'فعال سیشن' : 'Active Session'}</Badge>
+              <Badge tone="green">{lang === 'ur' ? 'لاگ ان' : 'Signed in'}</Badge>
             </div>
             {sectionLabel && <Badge tone="neutral">{sectionLabel}</Badge>}
             {profile?.email && (
@@ -149,31 +153,21 @@ export default function ProfileClient({ initialProfile }) {
               <div>
                 <strong>{lang === 'ur' ? 'اطلاعات (Notifications)' : 'Portal Notifications'}</strong>
                 <small>
-                  {notifOn
-                    ? lang === 'ur' ? 'فیس، نتائج اور حاضری کی اطلاعات فعال ہیں' : 'Fee, result, and attendance alerts enabled'
-                    : lang === 'ur' ? 'اطلاعات خاموش ہیں' : 'Alerts paused'}
+                  {lang === 'ur' ? 'اپنے پورٹل کی اطلاعات دیکھیں' : 'View notices and updates sent to your account'}
                 </small>
               </div>
-              <Button
-                variant={notifOn ? 'green' : 'ghost'}
-                size="sm"
-                onClick={() => {
-                  setNotifOn((v) => !v);
-                  showToast(
-                    !notifOn
-                      ? lang === 'ur' ? 'اطلاعات فعال کر دی گئیں' : 'Notifications turned On'
-                      : lang === 'ur' ? 'اطلاعات بند کر دی گئیں' : 'Notifications turned Off'
-                  );
-                }}
-              >
-                {notifOn ? (lang === 'ur' ? 'فعال' : 'On') : (lang === 'ur' ? 'بند' : 'Off')}
-              </Button>
+              <Link href="/notifications" className="btn btn-ghost btn-sm">
+                {lang === 'ur' ? 'دیکھیں' : 'View'}
+              </Link>
             </div>
 
             <div className="row-item">
               <div>
                 <strong>{lang === 'ur' ? 'مدد اور معاونت' : 'Help & Support'}</strong>
-                <small>info@brightpath.edu.pk • +92 300 1234567</small>
+                <small>
+                  {[SCHOOL_CONTACT.email, SCHOOL_CONTACT.phone].filter(Boolean).join(' • ') ||
+                    (lang === 'ur' ? 'رابطے کی تفصیلات شائع نہیں ہوئیں' : 'Contact details not published')}
+                </small>
               </div>
               <Button variant="ghost" size="sm" onClick={() => setHelpOpen(true)}>
                 {lang === 'ur' ? 'دیکھیں' : 'View'}
@@ -200,7 +194,7 @@ export default function ProfileClient({ initialProfile }) {
             <Input id="prof-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
           </FormField>
           <FormField label={lang === 'ur' ? 'فون نمبر' : 'Phone Number'} htmlFor="prof-phone">
-            <Input id="prof-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+92 300 1234567" />
+            <Input id="prof-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={lang === 'ur' ? '03XX XXXXXXX' : '03XX XXXXXXX'} />
           </FormField>
           <div className="actions-row" style={{ justifyContent: 'flex-end' }}>
             <Button variant="ghost" onClick={() => setEditOpen(false)} disabled={saving}>
@@ -221,9 +215,12 @@ export default function ProfileClient({ initialProfile }) {
         <p style={{ marginBottom: 12 }}>
           {lang === 'ur'
             ? 'کسی بھی فنی مسئلے، فیس واؤچر یا حاضری ریکارڈ کے لیے اسکول ایڈمن آفس سے رابطہ کریں۔'
-            : 'Need help with attendance, LMS quizzes, or fee vouchers? Reach our Lahore campus IT & Admin desk:'}
+            : 'Need help with attendance, LMS quizzes, or fee vouchers? Contact the school admin office:'}
         </p>
-        <p style={{ color: 'var(--navy)', fontWeight: 600 }}>+92 300 1234567 • info@brightpath.edu.pk</p>
+        <p style={{ color: 'var(--ink)', fontWeight: 600 }}>
+          {[SCHOOL_CONTACT.phone, SCHOOL_CONTACT.email].filter(Boolean).join(' • ') ||
+            (lang === 'ur' ? 'رابطے کی تفصیلات ابھی شائع نہیں ہوئیں' : 'Contact details have not been published yet')}
+        </p>
         <div className="actions-row" style={{ marginTop: 16 }}>
           <Link href="/contact" className="btn btn-sm">
             {lang === 'ur' ? 'رابطہ فارم کھولیں' : 'Open Contact Page'}

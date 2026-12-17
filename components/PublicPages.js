@@ -3,19 +3,19 @@ import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useApp } from './AppProvider';
 import Icon from './Icons';
-import { ParentAvatar } from './Illustrations';
 import SectionCards from './SectionCards';
 import CourseCard from './CourseCard';
 import { ACADEMIC_SECTIONS, COURSES } from '../lib/schoolData';
+import { formatNotices } from '../lib/noticeFormat';
 
 export function WhySection() {
   const { lang } = useApp();
   const ur = lang === 'ur';
   const why = [
-    { icon: 'video', tile: 'tile-purple', title: ur ? 'اسمارٹ ایل ایم ایس' : 'Smart LMS', desc: ur ? 'ریکارڈ شدہ لیکچرز، نوٹس اور کوئز ایک ہی جگہ۔' : 'Recorded lectures, notes and quizzes in one place.' },
-    { icon: 'users', tile: 'tile-blue', title: ur ? 'ماہر اساتذہ' : 'Expert Faculty', desc: ur ? 'تجربہ کار اساتذہ جو ہر بچے پر توجہ دیتے ہیں۔' : 'Experienced teachers who give every child attention.' },
-    { icon: 'shield', tile: 'tile-pink', title: ur ? 'محفوظ کیمپس' : 'Safe Campus', desc: ur ? 'محفوظ، صاف اور خیال رکھنے والا ماحول۔' : 'A secure, clean and caring environment.' },
-    { icon: 'chart', tile: 'tile-amber', title: ur ? 'والدین پورٹل' : 'Parent Portal', desc: ur ? 'حاضری، نتائج اور فیس کی براہ راست معلومات۔' : 'Live attendance, results and fee updates.' },
+    { icon: 'video', tile: 'tile-purple', title: ur ? 'ریکارڈڈ اسباق' : 'Recorded Lessons', desc: ur ? 'اساتذہ کے شائع کردہ اسباق، نوٹس اور کوئز ایک جگہ۔' : 'Lessons, notes and quizzes published by faculty in one place.' },
+    { icon: 'users', tile: 'tile-blue', title: ur ? 'کردار کے مطابق پورٹلز' : 'Role-based Portals', desc: ur ? 'طلبہ، والدین، اساتذہ، پرنسپل، اکاؤنٹنٹ اور ایڈمن کے الگ پورٹلز۔' : 'Dedicated portals for students, parents, teachers, principal, accountant and admin.' },
+    { icon: 'shield', tile: 'tile-pink', title: ur ? 'محفوظ رسائی' : 'Secure Access', desc: ur ? 'ہر پورٹل صرف متعلقہ کردار اور ریکارڈز تک محدود رسائی دیتا ہے۔' : 'Each portal is gated to the signed-in role and its permitted records.' },
+    { icon: 'chart', tile: 'tile-amber', title: ur ? 'والدین پورٹل' : 'Parent Portal', desc: ur ? 'بچوں کی حاضری، نتائج، فیس اور ہوم ورک کی براہ راست معلومات۔' : 'Live attendance, results, fees and homework for linked children.' },
   ];
   return (
     <section className="section">
@@ -45,9 +45,9 @@ export function StatsRow() {
   const ur = lang === 'ur';
   return (
     <div className="grid grid-3 stats-row">
-      <div className="card stat"><b className="num">15+</b><span>{ur ? 'سالہ تعلیمی امتیاز' : 'Years of Excellence'}</span></div>
-      <div className="card stat"><b className="num">2,450+</b><span>{ur ? 'فعال طلبہ' : 'Happy Students'}</span></div>
-      <div className="card stat"><b className="num">140+</b><span>{ur ? 'ماہر اساتذہ' : 'Expert Teachers'}</span></div>
+      <div className="card stat"><b className="num">{ur ? 'پلے گروپ – 10' : 'PG – 10'}</b><span>{ur ? 'دستیاب جماعتیں' : 'Classes Offered'}</span></div>
+      <div className="card stat"><b className="num">3</b><span>{ur ? 'تعلیمی سیکشنز' : 'Academic Sections'}</span></div>
+      <div className="card stat"><b className="num">{ur ? 'EN / اردو' : 'EN / UR'}</b><span>{ur ? 'دو لسانی تعلیم' : 'Bilingual Learning'}</span></div>
     </div>
   );
 }
@@ -58,8 +58,8 @@ export function CtaBand({ apply = '/admissions' }) {
   return (
     <section className="section cta-band">
       <div>
-        <h2>{ur ? 'داخلے جاری ہیں — سیشن 2027' : 'Admissions Open — Session 2027'}</h2>
-        <p>{ur ? 'آج ہی اپنے بچے کی نشست محفوظ کریں۔' : 'Reserve your child\u2019s seat today, from Play Group to Class 10.'}</p>
+        <h2>{ur ? 'داخلے کے لیے درخواست دیں' : 'Apply for Admission'}</h2>
+        <p>{ur ? 'پلے گروپ سے جماعت دہم تک آن لائن درخواست جمع کروائیں۔' : 'Submit an online application for Play Group to Class 10.'}</p>
       </div>
       <div className="cta-actions">
         <Link href={apply} className="btn btn-lg btn-ghost">
@@ -101,7 +101,6 @@ function PopularCourses() {
 export function HomeView() {
   const { t, tr, lang } = useApp();
   const ur = lang === 'ur';
-  const [slide, setSlide] = useState(0);
   const [notices, setNotices] = useState([]);
   const [noticesLoading, setNoticesLoading] = useState(true);
 
@@ -114,8 +113,7 @@ export function HomeView() {
       })
       .catch(() => { setNotices([]); setNoticesLoading(false); });
   }, []);
-  const quotes = t.home.testimonials.map((p, i) => ({ ...p, i }));
-  const move = (d) => setSlide((s) => (s + d + quotes.length) % quotes.length);
+  const liveNotices = formatNotices(notices, lang);
   const steps = [
     { title: ur ? 'آن لائن درخواست' : 'Apply Online', desc: ur ? 'چند منٹ میں داخلہ فارم پُر کریں۔' : 'Fill in the admission form in a few minutes.' },
     { title: ur ? 'ملاقات اور جائزہ' : 'Visit & Assessment', desc: ur ? 'کیمپس دیکھیں اور مختصر جائزہ دیں۔' : 'Tour the campus and take a short assessment.' },
@@ -153,39 +151,18 @@ export function HomeView() {
                 <span>{t.home.exploreSchool}</span>
                 <Icon name="arrowRight" size={16} flipRtl />
               </Link>
-              <Link href="/lms" className="btn btn-lg btn-watch">
-                <span className="play-dot" aria-hidden="true">
-                  <Icon name="play" size={12} />
-                </span>
-                <span>{t.home.watchVideo}</span>
+              <Link href="/lms" className="btn btn-lg btn-ghost">
+                <span>{t.home.exploreLms}</span>
+                <Icon name="arrowRight" size={16} flipRtl />
               </Link>
             </div>
             <div className="hero-proof">
-              <div className="hero-avatars" aria-hidden="true">
-                {[0, 1, 2].map((i) => (
-                  <img
-                    key={i}
-                    src={`/images/parent-${i}.jpg`}
-                    alt=""
-                    width="36"
-                    height="36"
-                    loading="lazy"
-                  />
-                ))}
-              </div>
               <div className="hero-proof-copy">
-                <b className="num">2,450+</b>
-                <span>{ur ? 'خاندان ہمارے اسکول پر بھروسہ کرتے ہیں' : 'families trust our school'}</span>
-              </div>
-              <span className="hero-proof-sep" aria-hidden="true" />
-              <div className="hero-rating">
-                <span className="stars" aria-hidden="true">
-                  {[0, 1, 2, 3, 4].map((st) => (
-                    <Icon key={st} name="star" size={11} />
-                  ))}
-                </span>
+                <b>{ur ? 'پلے گروپ – جماعت دہم' : 'Play Group – Class 10'}</b>
                 <span>
-                  <b>4.9</b>/5 {ur ? 'والدین کی رائے' : 'parent rating'}
+                  {ur
+                    ? 'پرائمری، مڈل اور سیکنڈری سیکشنز · انگریزی اور اردو میڈیم'
+                    : 'Primary, Middle & Secondary sections · English & Urdu medium'}
                 </span>
               </div>
             </div>
@@ -195,7 +172,7 @@ export function HomeView() {
             <figure className="hero-photo-frame">
               <img
                 src="/images/hero-kids.jpg"
-                alt="BrightPath students outside the school campus"
+                alt={ur ? 'برائٹ پاتھ اسکول کے طلبہ کیمپس کے باہر' : 'BrightPath students outside the school campus'}
                 className="hero-photo"
                 width="924"
                 height="616"
@@ -208,14 +185,14 @@ export function HomeView() {
               </span>
               <span>
                 <small>{ur ? 'داخلے' : 'Admissions'}</small>
-                <b>{ur ? 'سیشن 2027 کھل گئے' : 'Now open for 2027'}</b>
+                <b>{ur ? 'پلے گروپ – جماعت 10' : 'Play Group – Class 10'}</b>
               </span>
             </div>
             <div className="hero-card hero-card-success">
-              <span className="hero-card-stat">98%</span>
+              <span className="hero-card-stat">3</span>
               <span>
-                <b>{ur ? 'کامیابی کی شرح' : 'Success rate'}</b>
-                <small>{ur ? 'بورڈ نتائج' : 'Board results'}</small>
+                <b>{ur ? 'تعلیمی سیکشنز' : 'Academic sections'}</b>
+                <small>{ur ? 'پرائمری · مڈل · سیکنڈری' : 'Primary · Middle · Secondary'}</small>
               </span>
             </div>
           </div>
@@ -276,7 +253,7 @@ export function HomeView() {
         {/* ---------- Legacy + stats ---------- */}
         <section className="section legacy">
           <div className="legacy-photo">
-            <img src="/images/campus-lg.jpg" alt="BrightPath School campus building" className="campus-scene" width="920" height="492" loading="lazy" />
+            <img src="/images/campus-lg.jpg" alt={ur ? 'برائٹ پاتھ اسکول کی عمارت' : 'BrightPath School campus building'} className="campus-scene" width="920" height="492" loading="lazy" />
             <span className="legacy-badge">
               <span className="legacy-badge-icon" aria-hidden="true">
                 <Icon name="award" size={18} />
@@ -358,50 +335,6 @@ export function HomeView() {
           </ol>
         </section>
 
-        {/* ---------- Testimonials ---------- */}
-        <section className="section parents">
-          <div className="parents-intro">
-            <span className="eyebrow">{t.home.parentsEyebrow}</span>
-            <h3>
-              {t.home.parentsTitle.map((line) => (
-                <span key={line} className="block">
-                  {line}
-                </span>
-              ))}
-            </h3>
-            <p>{t.home.parentsDesc}</p>
-            <div className="parents-nav">
-              <button type="button" className="round-btn" aria-label={t.home.prevTestimonial} onClick={() => move(-1)}>
-                <Icon name="arrowLeft" size={16} flipRtl />
-              </button>
-              <button type="button" className="round-btn" aria-label={t.home.nextTestimonial} onClick={() => move(1)}>
-                <Icon name="arrowRight" size={16} flipRtl />
-              </button>
-            </div>
-          </div>
-          <div className="parents-cards">
-            {[...quotes.slice(slide), ...quotes.slice(0, slide)].map((p) => (
-              <figure key={p.name} className="card parent-card">
-                <ParentAvatar variant={p.i} name={p.name} />
-                <div>
-                  <blockquote>{p.quote}</blockquote>
-                  <figcaption>
-                    <span>
-                      <b>{p.name}</b>
-                      <small>{p.role}</small>
-                    </span>
-                    <span className="stars" aria-hidden="true">
-                      {[0, 1, 2, 3, 4].map((st) => (
-                        <Icon key={st} name="star" size={10} />
-                      ))}
-                    </span>
-                  </figcaption>
-                </div>
-              </figure>
-            ))}
-          </div>
-        </section>
-
         {/* ---------- Latest notices ---------- */}
         <section className="section">
           <div className="section-head">
@@ -411,18 +344,28 @@ export function HomeView() {
             </span>
             <h2>{ur ? 'خبریں اور اعلانات' : 'News & Notices'}</h2>
           </div>
-          <div className="grid grid-3">
-            {notices.slice(0, 3).map((n) => (
-              <Link key={n.id} href="/notices" className="card news-card">
-                <span className="badge badge-purple">{tr(n.categoryLabel || n.category)}</span>
-                <h3>{tr(n.title)}</h3>
-                <p>{tr(n.body)}</p>
-                <small>
-                  <Icon name="calendar" size={13} /> {n.date}
-                </small>
-              </Link>
-            ))}
-          </div>
+          {noticesLoading ? (
+            <p style={{ color: 'var(--muted)' }}>{ur ? 'اعلانات لوڈ ہو رہے ہیں…' : 'Loading notices…'}</p>
+          ) : liveNotices.length === 0 ? (
+            <p style={{ color: 'var(--muted)' }}>
+              {ur ? 'ابھی کوئی اعلان شائع نہیں ہوا۔' : 'No notices have been published yet.'}
+            </p>
+          ) : (
+            <div className="grid grid-3">
+              {liveNotices.slice(0, 3).map((n) => (
+                <Link key={n.id} href="/notices" className="card news-card">
+                  <span className="badge badge-purple">{n.categoryLabel}</span>
+                  <h3>{n.title}</h3>
+                  <p>{n.body}</p>
+                  {n.date && (
+                    <small>
+                      <Icon name="calendar" size={13} /> {n.date}
+                    </small>
+                  )}
+                </Link>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* ---------- Call to action ---------- */}
@@ -665,7 +608,7 @@ function ApplyForm() {
             value={form.phone}
             onChange={setField('phone')}
             autoComplete="tel"
-            placeholder="+92 300 1234567"
+            placeholder="03XX XXXXXXX"
             dir="ltr"
           />
         </div>
@@ -760,7 +703,7 @@ export function AdmissionsView() {
           <h2>{ur ? 'برائٹ پاتھ ہی کیوں؟' : 'Why Choose BrightPath?'}</h2>
           <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
             {perks.map((p) => (
-              <p key={p} style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--navy)', fontWeight: 500 }}>
+              <p key={p} style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--ink)', fontWeight: 500 }}>
                 <span className="check"><Icon name="checkCircle" size={18} /></span>
                 <span>{p}</span>
               </p>

@@ -1,5 +1,6 @@
 import ProfileClient from './ProfileClient';
 import { requirePortal } from '@/lib/portal';
+import DashboardLayout from '@/components/DashboardLayout';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,5 +13,9 @@ export default async function ProfilePage() {
   const profile = await requirePortal({
     roles: ['student', 'parent', 'teacher', 'admin', 'principal', 'accountant'],
   });
-  return <ProfileClient initialProfile={profile} />;
+  return (
+    <DashboardLayout profile={profile}>
+      <ProfileClient initialProfile={profile} />
+    </DashboardLayout>
+  );
 }

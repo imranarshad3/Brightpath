@@ -6,6 +6,7 @@ import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
 import StatCard from '../../components/StatCard';
 import { Badge, Button, Card, FilterChips, FormField, Modal, SearchBar, Select, Table } from '../../components/ui';
+import { formatDate, formatMonth, formatMoney, statusLabel } from '@/lib/format';
 
 export default function FeesClient({ initialFees = [] }) {
   const { lang, showToast } = useApp();
@@ -57,44 +58,61 @@ export default function FeesClient({ initialFees = [] }) {
     { value: 'Overdue', label: lang === 'ur' ? 'تاخیر شدہ' : 'Overdue' },
   ];
 
-  const downloadReceipt = (inv) => {
-    const text = [
-      'BRIGHTPATH SCHOOL & LMS — FEE RECEIPT',
+  const downloadSummary = (inv) => {
+    const monthText = formatMonth(inv.dueDate || inv.month, lang);
+    const dateText = inv.paidAt ? formatDate(inv.paidAt, lang) : inv.date;
+    const text = (lang === 'ur' ? [
+      'برائٹ پاتھ اسکول اینڈ ایل ایم ایس — فیس ادائیگی کا خلاصہ',
+      'اسکول لیجر سے تیار کردہ ادائیگی کا خلاصہ۔',
+      `انوائس: ${inv.invoiceNo}`,
+      `طالب علم: ${inv.studentName} (${inv.className})`,
+      `بلنگ مہینہ: ${monthText}`,
+      `ادا شدہ رقم: ${formatMoney(inv.amount, lang)}`,
+      `ادائیگی کا طریقہ: ${statusLabel(inv.method, lang)}`,
+      `تاریخ: ${dateText}`,
+      `حالت: ${statusLabel(inv.status, lang)}`,
+    ] : [
+      'BRIGHTPATH SCHOOL & LMS — FEE PAYMENT SUMMARY',
+      'System-generated payment summary from the school ledger.',
       `Invoice: ${inv.invoiceNo}`,
       `Student: ${inv.studentName} (${inv.className})`,
-      `Billing Month: ${inv.month}`,
-      `Amount Paid: Rs. ${inv.amount.toLocaleString()}`,
+      `Billing Month: ${monthText}`,
+      `Amount Paid: ${formatMoney(inv.amount, 'en')}`,
       `Payment Method: ${inv.method}`,
-      `Date: ${inv.date}`,
+      `Date: ${dateText}`,
       `Status: ${inv.status}`,
-    ].join('\n');
+    ]).join('\n');
     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${inv.invoiceNo}-receipt.txt`;
+    a.download = `${inv.invoiceNo}-payment-summary.txt`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(lang === 'ur' ? 'فیس رسید ڈاؤن لوڈ ہو گئی!' : `Downloaded receipt ${inv.invoiceNo}`);
+    showToast(lang === 'ur' ? 'ادائیگی کا خلاصہ ڈاؤن لوڈ ہو گیا' : `Downloaded payment summary for ${inv.invoiceNo}`);
   };
 
   const columns = [
     { key: 'invoiceNo', label: lang === 'ur' ? 'رسید نمبر' : 'Invoice ID' },
     { key: 'studentName', label: lang === 'ur' ? 'طالب علم' : 'Student' },
     { key: 'className', label: lang === 'ur' ? 'جماعت' : 'Class' },
-    { key: 'month', label: lang === 'ur' ? 'مہینہ' : 'Month' },
+    {
+      key: 'month',
+      label: lang === 'ur' ? 'مہینہ' : 'Month',
+      render: (r) => formatMonth(r.dueDate || r.month, lang),
+    },
     {
       key: 'amount',
       label: lang === 'ur' ? 'رقم' : 'Amount',
       numeric: true,
-      render: (r) => <span className="num">Rs. {r.amount.toLocaleString()}</span>,
+      render: (r) => <span className="num">{formatMoney(r.amount, lang)}</span>,
     },
     {
       key: 'status',
       label: lang === 'ur' ? 'حالت' : 'Status',
       render: (r) => (
         <Badge tone={r.status === 'Paid' ? 'green' : r.status === 'Overdue' ? 'red' : 'amber'}>
-          {r.status}
+          {statusLabel(r.status, lang)}
         </Badge>
       ),
     },
@@ -104,11 +122,11 @@ export default function FeesClient({ initialFees = [] }) {
       render: (r) =>
         r.status === 'Paid' ? (
           <Button variant="ghost" size="sm" onClick={() => setReceiptInvoice(r)}>
-            <Icon name="fileText" size={14} /> {lang === 'ur' ? 'رسید' : 'Receipt'}
+            <Icon name="fileText" size={14} /> {lang === 'ur' ? 'خلاصہ' : 'Summary'}
           </Button>
         ) : (
           <Button size="sm" onClick={() => setPayInvoice(r)}>
-            <Icon name="wallet" size={14} /> {lang === 'ur' ? 'ادائیگی کریں' : 'Pay Now'}
+            <Icon name="wallet" size={14} /> {lang === 'ur' ? 'ادائیگی درج کریں' : 'Record Payment'}
           </Button>
         ),
     },
@@ -121,23 +139,23 @@ export default function FeesClient({ initialFees = [] }) {
         <h1>{lang === 'ur' ? 'فیس اور چالان اسٹیٹس' : 'Fees & Challan Status'}</h1>
         <p>
           {lang === 'ur'
-            ? 'ماہانہ فیس واؤچر دیکھیں، آن لائن ادائیگی کریں اور رسید ڈاؤن لوڈ کریں۔'
-            : 'View monthly fee vouchers, complete digital payments, and download official school receipts.'}
+            ? 'ماہانہ فیس چالان دیکھیں، اسکول لیجر میں ادائیگی درج کریں اور ادائیگی کا خلاصہ ڈاؤن لوڈ کریں۔'
+            : 'View monthly fee vouchers, record payments in the school ledger, and download a payment summary.'}
         </p>
       </div>
 
       <div className="grid grid-3" style={{ marginBottom: 24 }}>
         <StatCard
           label={lang === 'ur' ? 'موصول شدہ فیس' : 'Total Collected'}
-          value={`Rs. ${totals.collected.toLocaleString()}`}
-          delta="Verified Ledger"
+          value={formatMoney(totals.collected, lang)}
+          delta={lang === 'ur' ? 'لیجر میں درج' : 'Recorded on ledger'}
           icon="checkCircle"
           tile="tile-green"
         />
         <StatCard
           label={lang === 'ur' ? 'واجب الادا رقم' : 'Outstanding Dues'}
-          value={`Rs. ${totals.pending.toLocaleString()}`}
-          delta="Due Dec 10"
+          value={formatMoney(totals.pending, lang)}
+          delta={lang === 'ur' ? 'غیر ادا شدہ چالان' : 'Unpaid invoices'}
           deltaType={totals.pending > 0 ? 'down' : 'up'}
           icon="wallet"
           tile="tile-amber"
@@ -145,7 +163,7 @@ export default function FeesClient({ initialFees = [] }) {
         <StatCard
           label={lang === 'ur' ? 'تاخیر شدہ چالان' : 'Overdue Accounts'}
           value={totals.overdueCount}
-          delta="Need follow-up"
+          delta={lang === 'ur' ? 'مقررہ تاریخ سے زائد' : 'Past due date'}
           deltaType={totals.overdueCount > 0 ? 'down' : 'up'}
           icon="alertTriangle"
           tile="tile-red"
@@ -199,15 +217,20 @@ export default function FeesClient({ initialFees = [] }) {
               </div>
               <div className="receipt-row">
                 <span>{lang === 'ur' ? 'کل رقم' : 'Payable Amount'}</span>
-                <strong className="num">Rs. {payInvoice.amount.toLocaleString()}</strong>
+                <strong className="num">{formatMoney(payInvoice.amount, lang)}</strong>
               </div>
             </div>
+            <p style={{ color: 'var(--muted)', fontSize: '0.85rem', marginBottom: 12 }}>
+              {lang === 'ur'
+                ? 'یہ اندراج فیس کو اسکول لیجر میں درج کرتا ہے؛ یہاں کوئی آن لائن پیمنٹ گیٹ وے منسلک نہیں۔'
+                : 'This records the payment in the school ledger. No online payment gateway is connected here.'}
+            </p>
             <FormField label={lang === 'ur' ? 'ادائیگی کا طریقہ' : 'Payment Method'} htmlFor="pay-method">
               <Select id="pay-method" value={method} onChange={(e) => setMethod(e.target.value)}>
-                <option value="JazzCash">JazzCash</option>
-                <option value="Easypaisa">Easypaisa</option>
-                <option value="Bank Transfer">Bank Transfer (HBL)</option>
-                <option value="Cash Desk">Cash at School Office</option>
+                <option value="JazzCash">{lang === 'ur' ? 'جاز کیش' : 'JazzCash'}</option>
+                <option value="Easypaisa">{lang === 'ur' ? 'ایزی پیسہ' : 'Easypaisa'}</option>
+                <option value="Bank Transfer">{lang === 'ur' ? 'بینک ٹرانسفر (HBL)' : 'Bank Transfer (HBL)'}</option>
+                <option value="Cash Desk">{lang === 'ur' ? 'اسکول دفتر میں نقد' : 'Cash at School Office'}</option>
               </Select>
             </FormField>
             <div className="actions-row" style={{ justifyContent: 'flex-end' }}>
@@ -222,7 +245,7 @@ export default function FeesClient({ initialFees = [] }) {
                     showToast(
                       lang === 'ur'
                         ? `${payInvoice.studentName} کی فیس ادا ہو گئی!`
-                        : `Payment recorded for ${payInvoice.studentName} via ${method}`
+                        : `Payment recorded in the ledger for ${payInvoice.studentName} via ${method}`
                     );
                   } catch {
                     showToast(lang === 'ur' ? 'ادائیگی مکمل نہیں ہو سکی' : 'Payment could not be completed');
@@ -230,7 +253,7 @@ export default function FeesClient({ initialFees = [] }) {
                 }}
               >
                 <Icon name="check" size={16} />
-                {lang === 'ur' ? 'ادائیگی مکمل کریں' : 'Confirm Payment'}
+                {lang === 'ur' ? 'ادائیگی درج کریں' : 'Record Payment'}
               </Button>
             </div>
           </div>
@@ -240,13 +263,13 @@ export default function FeesClient({ initialFees = [] }) {
       <Modal
         open={Boolean(receiptInvoice)}
         onClose={() => setReceiptInvoice(null)}
-        title={lang === 'ur' ? 'فیس رسید' : 'Official Fee Receipt'}
+        title={lang === 'ur' ? 'ادائیگی کا خلاصہ' : 'Payment Summary'}
       >
         {receiptInvoice && (
           <div>
             <div className="receipt-box">
               <div className="receipt-row">
-                <span>{lang === 'ur' ? 'انوائس نمبر' : 'Receipt No.'}</span>
+                <span>{lang === 'ur' ? 'انوائس نمبر' : 'Invoice No.'}</span>
                 <strong className="num">{receiptInvoice.invoiceNo}</strong>
               </div>
               <div className="receipt-row">
@@ -259,24 +282,24 @@ export default function FeesClient({ initialFees = [] }) {
               </div>
               <div className="receipt-row">
                 <span>{lang === 'ur' ? 'مہینہ' : 'Month'}</span>
-                <strong>{receiptInvoice.month}</strong>
+                <strong>{formatMonth(receiptInvoice.dueDate || receiptInvoice.month, lang)}</strong>
               </div>
               <div className="receipt-row">
                 <span>{lang === 'ur' ? 'طریقہ' : 'Method'}</span>
-                <strong>{receiptInvoice.method}</strong>
+                <strong>{statusLabel(receiptInvoice.method, lang)}</strong>
               </div>
               <div className="receipt-row">
                 <span>{lang === 'ur' ? 'ادا شدہ رقم' : 'Amount Paid'}</span>
-                <strong className="num">Rs. {receiptInvoice.amount.toLocaleString()}</strong>
+                <strong className="num">{formatMoney(receiptInvoice.amount, lang)}</strong>
               </div>
             </div>
             <div className="actions-row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
               <Button variant="ghost" onClick={() => window.print()}>
                 {lang === 'ur' ? 'پرنٹ' : 'Print'}
               </Button>
-              <Button onClick={() => downloadReceipt(receiptInvoice)}>
+              <Button onClick={() => downloadSummary(receiptInvoice)}>
                 <Icon name="download" size={16} />
-                {lang === 'ur' ? 'رسید ڈاؤن لوڈ' : 'Download Receipt'}
+                {lang === 'ur' ? 'خلاصہ ڈاؤن لوڈ' : 'Download Summary'}
               </Button>
             </div>
           </div>

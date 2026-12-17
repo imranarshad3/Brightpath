@@ -1,5 +1,6 @@
 import PrimaryStudentClient from './PrimaryStudentClient';
 import { requirePortal } from '@/lib/portal';
+import { getStudentPortal } from '@/lib/queries/student';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,5 +11,6 @@ export const metadata = {
 
 export default async function PrimaryStudentPage() {
   const profile = await requirePortal({ roles: ['student'], section: 'primary' });
-  return <PrimaryStudentClient initialProfile={profile} />;
+  const data = await getStudentPortal(profile);
+  return <PrimaryStudentClient initialProfile={profile} data={data} />;
 }

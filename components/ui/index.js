@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef } from 'react';
 import Icon from '../Icons';
 import { EmptyIllustration } from '../Illustrations';
+import { dayShort } from '../../lib/format';
 
 export function Button({
   variant = 'primary',
@@ -99,6 +100,7 @@ export function Textarea({ id, className = '', ...rest }) {
 
 export function SearchBar({ value, onChange, placeholder = 'Search…', ariaLabel = 'Search' }) {
   const id = useId();
+  const isUrdu = /[\u0600-\u06FF]/.test(`${placeholder} ${ariaLabel}`);
   return (
     <div className="search-wrap">
       <Icon name="search" size={17} className="search-icon" />
@@ -118,7 +120,7 @@ export function SearchBar({ value, onChange, placeholder = 'Search…', ariaLabe
           type="button"
           className="search-clear"
           onClick={() => onChange('')}
-          aria-label="Clear search"
+          aria-label={isUrdu ? 'تلاش صاف کریں' : 'Clear search'}
         >
           <Icon name="close" size={14} />
         </button>
@@ -271,22 +273,38 @@ export function ProgressRing({ value = 0, size = 110, label }) {
   );
 }
 
-export function BarChart({ data = [], primaryLabel = 'Present', secondaryLabel = 'Absent' }) {
+const DAY_LABEL_MAP = {
+  Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6,
+  Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6,
+};
+
+export function BarChart({ data = [], primaryLabel = 'Present', secondaryLabel = 'Absent', lang = 'en', ariaLabel }) {
+  const labelFor = (d) => {
+    const dayIndex = d.day != null ? d.day : DAY_LABEL_MAP[d.label];
+    return dayIndex != null ? dayShort(dayIndex, lang) || d.label : d.label;
+  };
   return (
     <div>
-      <div className="bars" role="img" aria-label="Weekly attendance chart">
-        {data.map((d) => (
-          <div key={d.label} className="bar-wrap" title={`${d.label}: ${d.primary}% ${primaryLabel}`}>
-            <span className="bar-val num">{d.primary}%</span>
-            <div className="bar-pair">
-              <div className="bar" style={{ height: `${Math.max(8, d.primary)}%` }} />
-              {d.secondary != null && (
-                <div className="bar light" style={{ height: `${Math.max(4, d.secondary)}%` }} />
-              )}
+      <div
+        className="bars"
+        role="img"
+        aria-label={ariaLabel || (lang === 'ur' ? 'ہفتہ وار حاضری چارٹ' : 'Weekly attendance chart')}
+      >
+        {data.map((d) => {
+          const label = labelFor(d);
+          return (
+            <div key={d.label ?? label} className="bar-wrap" title={`${label}: ${d.primary}% ${primaryLabel}`}>
+              <span className="bar-val num">{d.primary}%</span>
+              <div className="bar-pair">
+                <div className="bar" style={{ height: `${Math.max(8, d.primary)}%` }} />
+                {d.secondary != null && (
+                  <div className="bar light" style={{ height: `${Math.max(4, d.secondary)}%` }} />
+                )}
+              </div>
+              <small>{label}</small>
             </div>
-            <small>{d.label}</small>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <div className="chart-legend">
         <span>

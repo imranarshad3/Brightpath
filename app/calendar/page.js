@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'Academic Calendar — BrightPath School & LMS',
-  description: 'Term dates, examinations, holidays and school events for the 2026 session.',
+  description: 'Term dates, examinations, holidays and school events published by the school.',
 };
 
 export default async function CalendarPage() {
@@ -19,7 +19,7 @@ export default async function CalendarPage() {
       .order('event_date', { ascending: true });
     events = data || [];
   } catch (err) {
-    // The demo calendar still renders if Supabase is unreachable.
+    // Show the honest empty state if the calendar cannot be loaded.
     console.error('GET /calendar', err);
   }
 

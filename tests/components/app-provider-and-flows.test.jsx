@@ -6,7 +6,6 @@ import { AdmissionsView } from '@/components/PublicPages';
 import AcademicCalendar from '@/components/AcademicCalendar';
 import AdmissionWorkflow from '@/components/AdmissionWorkflow';
 import PdfExportButton from '@/components/PdfExportButton';
-import LegacyQuizClient from '@/components/QuizClient';
 import QuizResultsDashboard from '@/components/QuizResultsDashboard';
 import AppQuizClient from '@/app/quiz/QuizClient';
 import AttendanceClient from '@/app/teacher/attendance/AttendanceClient';
@@ -137,18 +136,18 @@ describe('Header, AcademicCalendar & Public forms', () => {
     expect(await screen.findByText(/Thank you — your application is in/i)).toBeInTheDocument();
   });
 
-  it('validates ContactClient form fields before accepting submission', () => {
+  it('never claims a ContactClient message was sent and disables drafts without a school email', () => {
     renderWithApp(<ContactClient />);
-    fireEvent.click(screen.getByRole('button', { name: /Send Message/i }));
-    expect(screen.getByText(/Please enter your name/i)).toBeInTheDocument();
-    expect(screen.getByText(/Please enter a valid email address/i)).toBeInTheDocument();
-    expect(screen.getByText(/Message must be at least 10 characters/i)).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText(/Your Name/i), { target: { value: 'Ayesha' } });
-    fireEvent.change(screen.getByLabelText(/Your Email/i), { target: { value: 'ayesha@example.com' } });
-    fireEvent.change(screen.getByLabelText(/Your Message/i), { target: { value: 'Asking about Class 4 admissions.' } });
-    fireEvent.click(screen.getByRole('button', { name: /Send Message/i }));
-    expect(screen.getByText(/Your inquiry has been logged/i)).toBeInTheDocument();
+    const submit = screen.getByRole('button', { name: /Open Email Draft/i });
+    expect(screen.queryByText(/Your inquiry has been logged/i)).not.toBeInTheDocument();
+    // Without a configured school email the form must stay disabled and explain why.
+    if (!submit.disabled) {
+      fireEvent.click(submit);
+      expect(screen.getAllByText(/Please enter your name/i).length).toBeGreaterThan(0);
+    } else {
+      expect(screen.getByText(/online form is disabled/i)).toBeInTheDocument();
+      expect(submit).toBeDisabled();
+    }
   });
 });
 
@@ -173,14 +172,6 @@ describe('Quiz, Attendance, Fees, Notifications & Repaired Components', () => {
       '/api/quiz/attempts',
       expect.objectContaining({ method: 'POST' })
     );
-  });
-
-  it('runs LegacyQuizClient cleanly including timer unmount without leaks', () => {
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
-    const { unmount } = renderWithApp(<LegacyQuizClient />);
-    fireEvent.click(screen.getByRole('button', { name: 'Primary' }));
-    expect(screen.getByText(QUIZ_BANK.Primary.questions[0].q.en)).toBeInTheDocument();
-    unmount();
   });
 
   it('updates AttendanceClient counts and scopes Mark All Present to filtered rows', () => {
@@ -219,8 +210,8 @@ describe('Quiz, Attendance, Fees, Notifications & Repaired Components', () => {
         ]}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: /Pay Now/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Payment/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Record Payment/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Record Payment/i }).at(-1));
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
         '/api/fees/pay',

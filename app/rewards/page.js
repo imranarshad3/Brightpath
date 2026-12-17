@@ -1,6 +1,7 @@
 import RewardsClient from './RewardsClient';
 import { requirePortal } from '@/lib/portal';
 import { getRewards } from '@/lib/queries/rewards';
+import DashboardLayout from '@/components/DashboardLayout';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,5 +13,9 @@ export const metadata = {
 export default async function RewardsPage() {
   const profile = await requirePortal({ roles: ['student'] });
   const data = await getRewards(profile);
-  return <RewardsClient data={data} />;
+  return (
+    <DashboardLayout profile={profile}>
+      <RewardsClient data={data} />
+    </DashboardLayout>
+  );
 }

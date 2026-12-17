@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { pickText, TRANSLATIONS } from '../lib/i18n';
+import { serializePreferences } from '../lib/preferences';
 
 const AppContext = createContext(null);
 
@@ -23,10 +24,10 @@ function loadPrefs() {
   }
 }
 
-export function AppProvider({ children }) {
-  const saved = loadPrefs();
-  const [lang, setLangState] = useState(saved?.lang || 'en');
-  const [theme, setTheme] = useState(saved?.theme || 'light');
+export function AppProvider({ children, initialPrefs = null }) {
+  const saved = initialPrefs || loadPrefs();
+  const [lang, setLangState] = useState(saved?.lang === 'ur' ? 'ur' : 'en');
+  const [theme, setTheme] = useState(saved?.theme === 'dark' ? 'dark' : 'light');
   const [toast, setToast] = useState('');
   const [hydrated, setHydrated] = useState(false);
 
@@ -40,6 +41,11 @@ export function AppProvider({ children }) {
       );
     } catch {
       // Ignore storage quota issues
+    }
+    try {
+      document.cookie = serializePreferences({ lang, theme });
+    } catch {
+      // Ignore cookie write issues
     }
   }, [lang, theme, hydrated]);
 

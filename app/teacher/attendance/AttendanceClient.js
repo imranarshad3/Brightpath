@@ -5,6 +5,7 @@ import { useApp } from '../../../components/AppProvider';
 import DashboardLayout from '../../../components/DashboardLayout';
 import Icon from '../../../components/Icons';
 import { Avatar, Badge, Button, Card, Input, SearchBar, Select } from '../../../components/ui';
+import { formatDate, sectionShortLabel } from '@/lib/format';
 
 export default function AttendanceClient({ data, profile }) {
   const { lang, showToast } = useApp();
@@ -13,7 +14,6 @@ export default function AttendanceClient({ data, profile }) {
   const [date, setDate] = useState(data?.date || new Date().toISOString().slice(0, 10));
   const [sectionFilter, setSectionFilter] = useState('All');
   const [query, setQuery] = useState('');
-  const [period, setPeriod] = useState('Period 1 (Math)');
   const [saving, setSaving] = useState(false);
   const [records, setRecords] = useState(() => ({ ...(data?.records || {}) }));
 
@@ -66,7 +66,7 @@ export default function AttendanceClient({ data, profile }) {
     <DashboardLayout
       items={NAV_ITEMS}
       activeKey="attendance"
-      who={profile?.full_name || "Faculty"}
+      who={profile?.full_name || (lang === 'ur' ? 'فیکلٹی' : 'Faculty')}
       roleLabel={lang === 'ur' ? 'حاضری رجسٹر' : 'Faculty Register'}
       avatarTone="purple"
     >
@@ -77,7 +77,7 @@ export default function AttendanceClient({ data, profile }) {
         </div>
         <Input
           type="date"
-          aria-label="Attendance Date"
+          aria-label={lang === 'ur' ? 'حاضری کی تاریخ' : 'Attendance Date'}
           value={date}
           onChange={(e) => setDate(e.target.value)}
           style={{ width: 'auto', minWidth: 160 }}
@@ -89,13 +89,8 @@ export default function AttendanceClient({ data, profile }) {
           <Select aria-label={lang === 'ur' ? 'سیکشن' : 'Class'} value={sectionFilter} onChange={(e) => setSectionFilter(e.target.value)} style={{ width: 'auto' }}>
             <option value="All">{lang === 'ur' ? 'تمام جماعتیں' : 'All Classes'}</option>
             {(data?.sections || []).map((section) => (
-              <option key={section} value={section}>{section}</option>
+              <option key={section} value={section}>{sectionShortLabel(section, lang)}</option>
             ))}
-          </Select>
-          <Select aria-label={lang === 'ur' ? 'پیریڈ' : 'Period'} value={period} onChange={(e) => setPeriod(e.target.value)} style={{ width: 'auto' }}>
-            <option>Period 1 (Math)</option>
-            <option>Period 2 (Science)</option>
-            <option>Period 3 (English)</option>
           </Select>
           <SearchBar
             value={query}
@@ -142,11 +137,11 @@ export default function AttendanceClient({ data, profile }) {
                   <div>
                     <strong>{s.name}</strong>
                     <small>
-                      {s.className} • <Badge tone="neutral">{s.section}</Badge>
+                      {s.className} • <Badge tone="neutral">{sectionShortLabel(s.section, lang)}</Badge>
                     </small>
                   </div>
                 </div>
-                <div className="pal" role="group" aria-label={`Attendance for ${s.name}`}>
+                <div className="pal" role="group" aria-label={lang === 'ur' ? `${s.name} کی حاضری` : `Attendance for ${s.name}`}>
                   <button
                     type="button"
                     className={st === 'P' ? 'on-p' : ''}
@@ -191,8 +186,8 @@ export default function AttendanceClient({ data, profile }) {
                 if (!res.ok) throw new Error('save failed');
                 showToast(
                   lang === 'ur'
-                    ? `تاریخ ${date} کی حاضری محفوظ ہو گئی (${counts.P} حاضر، ${counts.A} غیر حاضر)`
-                    : `Saved attendance for ${date}: ${counts.P} Present, ${counts.A} Absent, ${counts.L} Late`
+                    ? `تاریخ ${formatDate(date, lang)} کی حاضری محفوظ ہو گئی (${counts.P} حاضر، ${counts.A} غیر حاضر)`
+                    : `Saved attendance for ${formatDate(date, lang)}: ${counts.P} Present, ${counts.A} Absent, ${counts.L} Late`
                 );
                 router.refresh();
               } catch {

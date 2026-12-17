@@ -1,26 +1,19 @@
 'use client';
 import { useApp } from '../../../components/AppProvider';
 import StatCard from '../../../components/StatCard';
-import StudentSidebar from '../../../components/StudentSidebar';
+import DashboardLayout from '../../../components/DashboardLayout';
 import { Badge, Card, ProgressRing, Table } from '../../../components/ui';
+import { formatDate, formatWeekday, statusLabel } from '@/lib/format';
 
 export default function StudentAttendanceClient({ initialProfile, data }) {
   const { lang } = useApp();
   const profile = initialProfile;
   const log = data?.log || [];
-  const percentage = data?.percentage ?? 100;
-  const dashHref = `/student/${profile?.section || 'primary'}`;
+  const percentage = typeof data?.percentage === 'number' ? data.percentage : null;
+  const hasPercentage = percentage != null;
 
   return (
-    <div className="container page">
-      <div className="dash">
-        <StudentSidebar
-          name={profile?.full_name || 'Student'}
-          cls={profile?.class_name || 'BrightPath'}
-          dashboardHref={dashHref}
-        />
-
-        <div className="dash-main">
+    <DashboardLayout profile={profile} who={profile?.full_name || 'Student'}>
           <div className="dash-header">
             <div>
               <h1>{lang === 'ur' ? 'میری حاضری ریکارڈ' : 'My Attendance Record'}</h1>
@@ -30,16 +23,18 @@ export default function StudentAttendanceClient({ initialProfile, data }) {
                   : 'Read-only student attendance log updated daily by your class teacher.'}
               </p>
             </div>
-            <Badge tone={percentage >= 90 ? 'green' : percentage >= 75 ? 'amber' : 'red'}>
-              {lang === 'ur' ? `مجموعی حاضری ${percentage}%` : `Standing: ${percentage}% Present`}
+            <Badge tone={!hasPercentage ? 'purple' : percentage >= 90 ? 'green' : percentage >= 75 ? 'amber' : 'red'}>
+              {hasPercentage
+                ? (lang === 'ur' ? `مجموعی حاضری ${percentage}%` : `Present: ${percentage}%`)
+                : (lang === 'ur' ? 'حاضری کا ریکارڈ نہیں' : 'No attendance records')}
             </Badge>
           </div>
 
           <div className="stat-row">
             <StatCard
               label={lang === 'ur' ? 'مجموعی حاضری' : 'Monthly Rate'}
-              value={`${percentage}%`}
-              delta="Target 90%+"
+              value={hasPercentage ? `${percentage}%` : '—'}
+              delta={hasPercentage ? (lang === 'ur' ? 'درج شدہ حاضری' : 'Recorded attendance') : (lang === 'ur' ? 'ابھی کوئی ریکارڈ نہیں' : 'No records yet')}
               icon="checkCircle"
               tile="tile-green"
             />
@@ -79,18 +74,31 @@ export default function StudentAttendanceClient({ initialProfile, data }) {
               ) : (
                 <Table
                   columns={[
-                    { key: 'date', label: lang === 'ur' ? 'تاریخ' : 'Date' },
-                    { key: 'day', label: lang === 'ur' ? 'دن' : 'Day' },
+                    { key: 'date', label: lang === 'ur' ? 'تاریخ' : 'Date', render: (r) => formatDate(r.dateIso || r.date, lang) },
+                    { key: 'day', label: lang === 'ur' ? 'دن' : 'Day', render: (r) => formatWeekday(r.dateIso || r.date, lang, 'long') },
                     {
                       key: 'status',
                       label: lang === 'ur' ? 'اسٹیٹس' : 'Status',
                       render: (r) => (
                         <Badge tone={r.status === 'Present' ? 'green' : r.status === 'Late' ? 'amber' : 'red'}>
-                          {r.status}
+                          {statusLabel(r.status, lang)}
                         </Badge>
                       ),
                     },
-                    { key: 'remarks', label: lang === 'ur' ? 'ریمارکس' : 'Remarks' },
+                    {
+                      key: 'remarks',
+                      label: lang === 'ur' ? 'ریمارکس' : 'Remarks',
+                      render: (r) => {
+                        if (lang !== 'ur') return r.remarks;
+                        const map = {
+                          Present: 'پورا دن حاضر',
+                          Late: 'صبح کی اسمبلی کے بعد آئے',
+                          Leave: 'منظور شدہ رخصت',
+                          Absent: 'کلاس ٹیچر نے غیر حاضر درج کیا',
+                        };
+                        return map[r.status] || r.remarks;
+                      },
+                    },
                   ]}
                   rows={log}
                 />
@@ -101,7 +109,15 @@ export default function StudentAttendanceClient({ initialProfile, data }) {
               <h3 style={{ marginBottom: 16 }}>
                 {lang === 'ur' ? 'مجموعی حاضری تناسب' : 'Attendance Consistency'}
               </h3>
-              <ProgressRing value={percentage} size={136} label="Student Attendance" />
+              {hasPercentage ? (
+                <ProgressRing value={percentage} size={136} label={lang === 'ur' ? 'طالب علم کی حاضری' : 'Student Attendance'} />
+              ) : (
+                <p style={{ color: 'var(--muted)', margin: '28px 0' }}>
+                  {lang === 'ur'
+                    ? 'حاضری کا فیصد دکھانے کے لیے ابھی کوئی ریکارڈ موجود نہیں۔'
+                    : 'There are not enough attendance records to calculate a percentage yet.'}
+                </p>
+              )}
               <p style={{ marginTop: 14 }}>
                 {lang === 'ur'
                   ? 'حاضری میں کسی تصحیح کے لیے براہ کرم کلاس ٹیچر یا ایڈمن آفس سے رابطہ کریں۔'
@@ -109,8 +125,6 @@ export default function StudentAttendanceClient({ initialProfile, data }) {
               </p>
             </Card>
           </div>
-        </div>
-      </div>
-    </div>
+    </DashboardLayout>
   );
 }

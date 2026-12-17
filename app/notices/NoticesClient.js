@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
 import { Badge, Button, EmptyState, FilterChips, SearchBar } from '../../components/ui';
+import { formatNotices } from '../../lib/noticeFormat';
 
 const FAQS = [
   {
@@ -13,12 +14,12 @@ const FAQS = [
   {
     id: 'faq2',
     q: { en: 'How can parents and students check results and attendance?', ur: 'والدین اور طلبہ نتائج اور حاضری کیسے چیک کر سکتے ہیں؟' },
-    a: { en: 'Log in to the Parent Portal or Student Dashboard from the Portals menu to view real-time attendance rings, term grades, and downloadable report cards.', ur: 'پورٹلز مینو سے والدین پورٹل یا اسٹوڈنٹ ڈیش بورڈ کھول کر حاضری، گریڈز اور رزلٹ کارڈ دیکھ سکتے ہیں۔' },
+    a: { en: 'Log in to the Parent Portal or Student Dashboard from the Portals menu to view recorded attendance, term grades, and result cards.', ur: 'پورٹلز مینو سے والدین پورٹل یا اسٹوڈنٹ ڈیش بورڈ کھول کر حاضری، گریڈز اور رزلٹ کارڈ دیکھ سکتے ہیں۔' },
   },
   {
     id: 'faq3',
     q: { en: 'What are the monthly fee payment options?', ur: 'ماہانہ فیس جمع کرانے کے کون سے طریقے دستیاب ہیں؟' },
-    a: { en: 'Fees can be paid via bank transfer, JazzCash/Easypaisa, or at the campus Accountant desk. Digital receipts can be downloaded from the Fees page.', ur: 'فیس بینک ٹرانسفر، جاز کیش یا اسکول اکاؤنٹس آفس میں جمع کرائی جا سکتی ہے، اور رسید آن لائن ڈاؤن لوڈ کی جا سکتی ہے۔' },
+    a: { en: 'Fees can be paid via bank transfer, JazzCash/Easypaisa, or at the campus Accountant desk. A payment summary can be downloaded from the Fees page.', ur: 'فیس بینک ٹرانسفر، جاز کیش یا اسکول اکاؤنٹس آفس میں جمع کرائی جا سکتی ہے، اور ادائیگی کا خلاصہ فیس صفحے سے ڈاؤن لوڈ کیا جا سکتا ہے۔' },
   },
 ];
 
@@ -27,19 +28,31 @@ export default function NoticesClient() {
   const ur = lang === 'ur';
   const [notices, setNotices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [openFaq, setOpenFaq] = useState('');
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/notices', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : { notices: [] }))
-      .then((data) => {
-        if (!cancelled) setNotices(Array.isArray(data.notices) ? data.notices : []);
-      })
-      .catch(() => setNotices([]))
-      .finally(() => { if (!cancelled) setLoading(false); });
+    (async () => {
+      try {
+        const res = await fetch('/api/notices', { cache: 'no-store' });
+        if (!res.ok) throw new Error('load failed');
+        const data = await res.json();
+        if (!cancelled) {
+          setNotices(Array.isArray(data.notices) ? data.notices : []);
+          setLoadError(false);
+        }
+      } catch {
+        if (!cancelled) {
+          setNotices([]);
+          setLoadError(true);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
     return () => { cancelled = true; };
   }, []);
 
@@ -51,9 +64,10 @@ export default function NoticesClient() {
     { value: 'Holidays', label: ur ? 'تعطیلات' : 'Holidays' },
   ];
 
-  const filtered = notices.filter((n) => {
-    const matchCat = category === 'All' || n.category === category;
-    const text = `${tr(n.title)} ${tr(n.body)}`.toLowerCase();
+  const localized = formatNotices(notices, lang);
+  const filtered = localized.filter((n) => {
+    const matchCat = category === 'All' || n.category.toLowerCase() === category.toLowerCase();
+    const text = `${n.title} ${n.body}`.toLowerCase();
     const matchQ = !query.trim() || text.includes(query.trim().toLowerCase());
     return matchCat && matchQ;
   });
@@ -66,30 +80,45 @@ export default function NoticesClient() {
         <p>{ur ? 'اسکول کے امتحانات، تقریبات اور فیس شیڈول سے باخبر رہیں۔' : 'Stay updated with exam schedules, PTM dates, fees, and school announcements.'}</p>
       </div>
 
-      {loading && <div className="page-loading" role="status" aria-label={t.common.loading}>{t.common.loading}</div>}
-
       <div className="card" style={{ maxWidth: 820, margin: '0 auto' }}>
-        <div className="toolbar">
-          <SearchBar
-            value={query}
-            onChange={setQuery}
-            placeholder={t.common.search}
-            ariaLabel={t.common.search}
-          />
-          <FilterChips items={categories} active={category} onSelect={setCategory} ariaLabel="Notice categories" />
-        </div>
-
-        {filtered.length === 0 ? (
+        {loading ? (
+          <div className="page-loading" role="status" aria-label={t.common.loading}>
+            {ur ? 'اعلانات لوڈ ہو رہے ہیں…' : 'Loading notices…'}
+          </div>
+        ) : loadError ? (
           <EmptyState
-            title={t.common.noResults}
-            description={t.common.noResultsDesc}
-            action={
-              <Button variant="ghost" size="sm" onClick={() => { setQuery(''); setCategory('All'); }}>
-                {t.common.resetFilters}
-              </Button>
-            }
+            title={ur ? 'اعلانات لوڈ نہیں ہو سکے' : 'Notices could not be loaded'}
+            description={ur ? 'براہ کرم صفحہ ری فریش کریں یا بعد میں دوبارہ کوشش کریں۔' : 'Please refresh the page or try again later.'}
           />
         ) : (
+          <>
+            <div className="toolbar">
+              <SearchBar
+                value={query}
+                onChange={setQuery}
+                placeholder={t.common.search}
+                ariaLabel={t.common.search}
+              />
+              <FilterChips items={categories} active={category} onSelect={setCategory} ariaLabel={ur ? 'اعلانات کی اقسام' : 'Notice categories'} />
+            </div>
+
+            {filtered.length === 0 ? (
+              <EmptyState
+                title={localized.length === 0 ? (ur ? 'ابھی کوئی اعلان شائع نہیں ہوا' : 'No notices have been published yet') : t.common.noResults}
+                description={
+                  localized.length === 0
+                    ? (ur ? 'اسکول کے شائع کردہ اعلانات یہاں نظر آئیں گے۔' : 'Notices published by the school will appear here.')
+                    : t.common.noResultsDesc
+                }
+                action={
+                  localized.length > 0 ? (
+                    <Button variant="ghost" size="sm" onClick={() => { setQuery(''); setCategory('All'); }}>
+                      {t.common.resetFilters}
+                    </Button>
+                  ) : null
+                }
+              />
+            ) : (
           <div>
             {filtered.map((n) => (
               <div key={n.id} className="notice">
@@ -98,16 +127,17 @@ export default function NoticesClient() {
                 </div>
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <b>{tr(n.title)}</b>
-                    {n.tag && tr(n.tag) && <Badge tone="amber">{tr(n.tag)}</Badge>}
-                    <Badge tone="purple">{tr(n.categoryLabel)}</Badge>
+                    <b>{n.title}</b>
+                    <Badge tone="purple">{n.categoryLabel}</Badge>
                   </div>
-                  <p style={{ marginTop: 4 }}>{tr(n.body)}</p>
-                  <small style={{ color: 'var(--muted)' }}>{n.date}</small>
+                  <p style={{ marginTop: 4 }}>{n.body}</p>
+                  {n.date && <small style={{ color: 'var(--muted)' }}>{n.date}</small>}
                 </div>
               </div>
             ))}
           </div>
+            )}
+          </>
         )}
       </div>
 

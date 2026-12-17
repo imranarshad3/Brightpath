@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useApp } from './AppProvider';
 import { Card, Table, Badge, Button, FilterChips, FormField, Input, Select, Modal } from './ui';
 import Icon from './Icons';
+import { formatDate, sectionShortLabel, statusLabel } from '@/lib/format';
 
 export default function AdmissionWorkflow() {
   const { lang, tr } = useApp();
@@ -60,7 +61,7 @@ export default function AdmissionWorkflow() {
       </div>
 
       <div className="toolbar">
-        <FilterChips items={statusOptions} active={filter} onSelect={setFilter} ariaLabel="Filter applications" />
+        <FilterChips items={statusOptions} active={filter} onSelect={setFilter} ariaLabel={lang === 'ur' ? 'درخواستیں فلٹر کریں' : 'Filter applications'} />
         <Button onClick={() => setSelected(null)}>
           {lang === 'ur' ? 'نیا داخلہ' : 'New Application'}
         </Button>
@@ -68,7 +69,7 @@ export default function AdmissionWorkflow() {
 
       <Card>
         {loading ? (
-          <div className="loading">Loading...</div>
+          <div className="loading">{lang === 'ur' ? 'لوڈ ہو رہا ہے…' : 'Loading...'}</div>
         ) : filtered.length === 0 ? (
           <div className="empty-apps">
             <p>{lang === 'ur' ? 'کوئی درخواست نہیں ملی' : 'No applications found'}</p>
@@ -78,17 +79,20 @@ export default function AdmissionWorkflow() {
             columns={[
               { key: 'applicant_name', label: lang === 'ur' ? 'درخواست گزار' : 'Applicant' },
               { key: 'guardian_name', label: lang === 'ur' ? 'والد / سرپرست' : 'Guardian' },
-              { key: 'email', label: 'Email' },
-              { key: 'phone', label: 'Phone' },
-              { key: 'section', label: lang === 'ur' ? 'سیکشن' : 'Section' },
+              { key: 'email', label: lang === 'ur' ? 'ای میل' : 'Email' },
+              { key: 'phone', label: lang === 'ur' ? 'فون' : 'Phone' },
+              { key: 'section', label: lang === 'ur' ? 'سیکشن' : 'Section', render: (r) => sectionShortLabel(r.section, lang) },
               {
                 key: 'status',
                 label: lang === 'ur' ? 'حالت' : 'Status',
-                render: (r) => <Badge tone={statusColors[r.status] || 'neutral'}>{r.status}</Badge>,
+                render: (r) => {
+                  const opt = statusOptions.find((o) => o.value === r.status);
+                  return <Badge tone={statusColors[r.status] || 'neutral'}>{opt?.label || r.status}</Badge>;
+                },
               },
               {
                 key: 'action',
-                label: 'Action',
+                label: lang === 'ur' ? 'عمل' : 'Action',
                 render: (r) => (
                   <Button
                     size="sm"
@@ -122,16 +126,16 @@ export default function AdmissionWorkflow() {
                 <span>{selected.guardian_name}</span>
               </div>
               <div className="detail-row">
-                <strong>Email:</strong>
+                <strong>{lang === 'ur' ? 'ای میل' : 'Email'}:</strong>
                 <span>{selected.email}</span>
               </div>
               <div className="detail-row">
-                <strong>Phone:</strong>
+                <strong>{lang === 'ur' ? 'فون' : 'Phone'}:</strong>
                 <span>{selected.phone}</span>
               </div>
               <div className="detail-row">
                 <strong>{lang === 'ur' ? 'سیکشن' : 'Section'}:</strong>
-                <span>{selected.section}</span>
+                <span>{sectionShortLabel(selected.section, lang)}</span>
               </div>
               <div className="detail-row">
                 <strong>{lang === 'ur' ? 'پیغام' : 'Message'}:</strong>
@@ -139,11 +143,11 @@ export default function AdmissionWorkflow() {
               </div>
               <div className="detail-row">
                 <strong>{lang === 'ur' ? 'تاریخ' : 'Created'}:</strong>
-                <span>{new Date(selected.created_at).toLocaleDateString()}</span>
+                <span>{formatDate(selected.created_at, lang)}</span>
               </div>
               <div className="detail-row">
                 <strong>{lang === 'ur' ? 'حالت' : 'Status'}:</strong>
-                <Badge tone={statusColors[selected.status] || 'neutral'}>{selected.status}</Badge>
+                <Badge tone={statusColors[selected.status] || 'neutral'}>{statusOptions.find((o) => o.value === selected.status)?.label || selected.status}</Badge>
               </div>
             </div>
 

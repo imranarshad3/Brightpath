@@ -4,6 +4,7 @@ import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
 import { Badge, Button, Card, FilterChips, Modal, Table } from '../../components/ui';
 import PdfExportButton from '../../components/PdfExportButton';
+import { termLabel } from '@/lib/format';
 
 export default function ResultsClient({ initialResults = [], canFilter = true }) {
   const { lang, showToast } = useApp();
@@ -32,7 +33,7 @@ export default function ResultsClient({ initialResults = [], canFilter = true })
     { key: 'studentName', label: lang === 'ur' ? 'طالب علم' : 'Student' },
     { key: 'className', label: lang === 'ur' ? 'جماعت' : 'Class' },
     { key: 'subject', label: lang === 'ur' ? 'مضمون' : 'Subject' },
-    { key: 'term', label: lang === 'ur' ? 'ٹرم' : 'Term' },
+    { key: 'term', label: lang === 'ur' ? 'ٹرم' : 'Term', render: (r) => termLabel(r.term, lang) },
     {
       key: 'marks',
       label: lang === 'ur' ? 'نمبر' : 'Marks',
@@ -52,7 +53,7 @@ export default function ResultsClient({ initialResults = [], canFilter = true })
 
   const downloadSummaryText = () => {
     const lines = [
-      'BRIGHTPATH SCHOOL & LMS — OFFICIAL REPORT CARD',
+      'BRIGHTPATH SCHOOL & LMS — PROGRESS REPORT',
       `Filter: ${studentFilter} | Average: ${avg}%`,
       '--------------------------------------------------',
       ...rows.map((r) => `${r.studentName} (${r.className}) | ${r.subject}: ${r.marks}/${r.total} [${r.grade}]`),
@@ -75,7 +76,7 @@ export default function ResultsClient({ initialResults = [], canFilter = true })
         <p>
           {lang === 'ur'
             ? 'پرائمری، مڈل اور سیکنڈری امتحانات کے تازہ ترین نمبرز اور گریڈز۔'
-            : 'Verified term marks synced with teacher gradebooks across Primary, Middle, and Secondary.'}
+            : 'Recorded term marks from the school gradebook across Primary, Middle, and Secondary.'}
         </p>
       </div>
 
@@ -122,12 +123,12 @@ export default function ResultsClient({ initialResults = [], canFilter = true })
       <Modal
         open={reportOpen}
         onClose={() => setReportOpen(false)}
-        title={lang === 'ur' ? 'سرکاری رزلٹ کارڈ' : 'Official Progress Report'}
+        title={lang === 'ur' ? 'رزلٹ کارڈ' : 'Progress Report'}
       >
         <div className="receipt-box">
           <div className="card-head">
             <strong>BrightPath School & LMS</strong>
-            <Badge tone="green">{avg}% Avg</Badge>
+            <Badge tone="green">{avg}% {lang === 'ur' ? 'اوسط' : 'Avg'}</Badge>
           </div>
           {rows.map((r) => (
             <div key={r.id} className="receipt-row">

@@ -1,6 +1,7 @@
 import TimetableClient from './TimetableClient';
 import { requirePortal } from '@/lib/portal';
 import { getTimetableData } from '@/lib/queries/timetable';
+import DashboardLayout from '@/components/DashboardLayout';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,5 +15,9 @@ export default async function TimetablePage() {
     roles: ['student', 'parent', 'teacher', 'admin', 'principal', 'accountant'],
   });
   const data = await getTimetableData(profile);
-  return <TimetableClient data={data} />;
+  return (
+    <DashboardLayout profile={profile}>
+      <TimetableClient data={data} />
+    </DashboardLayout>
+  );
 }

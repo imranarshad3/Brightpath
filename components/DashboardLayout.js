@@ -1,35 +1,76 @@
 'use client';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useApp } from './AppProvider';
 import Icon from './Icons';
 import { Avatar } from './ui';
+import {
+  avatarToneFor,
+  roleLabelFor,
+  sharedNavFor,
+} from '../lib/portalNav';
 
 /**
- * Unified responsive Dashboard Shell for Admin, Principal, Accountant, Teacher, Student, and Parent.
- * Uses sticky navy sidebar on desktop and compact horizontal tab/nav strip on mobile so content is never pushed down.
+ * Unified responsive Dashboard Shell for every portal and shared signed-in page.
+ *
+ * - Pass `items` + `onSelect` for tab-based portals whose navigation is local state.
+ * - Pass `profile` for link-based shared pages (fees, results, quiz, timetable,
+ *   rewards, notices, notifications, profile) and role-aware defaults are used.
+ * - On mobile the sidebar collapses into a horizontally scrollable nav strip,
+ *   keeping page content at the top of the viewport.
  */
 export default function DashboardLayout({
-  items = [],
+  items,
   activeKey,
   onSelect,
-  who = 'User',
-  roleLabel = 'Portal',
-  avatarTone = 'purple',
+  who,
+  roleLabel,
+  avatarTone,
+  profile = null,
+  className = '',
   children,
 }) {
   const { lang } = useApp();
+  const pathname = usePathname();
+  const ur = lang === 'ur';
+
+  const navItems = items || sharedNavFor(profile, lang);
+  const resolvedWho =
+    who || profile?.full_name || (ur ? 'صارف' : 'Portal User');
+  const resolvedRole =
+    roleLabel ||
+    (profile?.role === 'student' && profile?.class_name
+      ? profile.class_name
+      : roleLabelFor(profile, lang));
+  const resolvedTone = avatarTone || avatarToneFor(profile);
+
+  const navLabel = ur ? 'ڈیش بورڈ مینو' : 'Dashboard navigation';
+  const asideLabel = ur ? 'ڈیش بورڈ سائیڈبار' : 'Dashboard sidebar';
+
+  const isHrefActive = (item) => {
+    const href = (item.externalHref || item.href || '').split('?')[0];
+    if (!href) return false;
+    if (pathname === href) return true;
+    // Keep the Courses entry highlighted while viewing a course detail page.
+    return href === '/courses' && pathname.startsWith('/courses/');
+  };
 
   return (
-    <div className="container page">
+    <div className={`container page ${className}`.trim()}>
       <div className="dash">
-        <aside className="sidebar" aria-label={lang === 'ur' ? 'ڈیش بورڈ مینو' : 'Dashboard menu'}>
-          <div className="sidebar-nav">
-            {items.map((item) => {
-              const isActive = item.key ? item.key === activeKey : false;
-              if (onSelect && !item.externalHref) {
+        <aside className="sidebar" aria-label={asideLabel}>
+          <nav className="sidebar-nav" aria-label={navLabel}>
+            {navItems.map((item) => {
+              const isTab = Boolean(onSelect) && !item.externalHref && !item.href;
+              const isActive = isTab
+                ? item.key === activeKey
+                : item.key === activeKey || isHrefActive(item);
+              const key = item.key || item.label;
+
+              if (isTab) {
                 return (
                   <button
-                    key={item.key || item.label}
+                    key={key}
                     type="button"
                     className={`sidebar-link ${isActive ? 'active' : ''}`}
                     aria-current={isActive ? 'page' : undefined}
@@ -40,9 +81,10 @@ export default function DashboardLayout({
                   </button>
                 );
               }
+
               return (
                 <Link
-                  key={item.key || item.label}
+                  key={key}
                   href={item.externalHref || item.href || '/'}
                   className={`sidebar-link ${isActive ? 'active' : ''}`}
                   aria-current={isActive ? 'page' : undefined}
@@ -52,12 +94,12 @@ export default function DashboardLayout({
                 </Link>
               );
             })}
-          </div>
+          </nav>
           <div className="who">
-            <Avatar name={who} size={42} tone={avatarTone} />
+            <Avatar name={resolvedWho} size={42} tone={resolvedTone} />
             <div className="who-meta">
-              <b>{who}</b>
-              <small>{roleLabel}</small>
+              <b>{resolvedWho}</b>
+              <small>{resolvedRole}</small>
             </div>
           </div>
         </aside>

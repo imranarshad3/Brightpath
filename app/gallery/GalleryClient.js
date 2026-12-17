@@ -5,13 +5,19 @@ import Icon from '../../components/Icons';
 import { CtaBand } from '../../components/PublicPages';
 import { Badge, Button, FilterChips, Modal } from '../../components/ui';
 
+const CAT_LABELS = {
+  Campus: { en: 'Campus', ur: 'کیمپس' },
+  Academics: { en: 'Academics', ur: 'تعلیم' },
+  Events: { en: 'Events', ur: 'تقریبات' },
+};
+
 const ITEMS = [
-  { id: 1, cls: 'g1', cat: 'Campus', title: { en: 'BrightPath Main Campus', ur: 'برائٹ پاتھ مرکزی کیمپس' }, desc: { en: 'Modern air-conditioned classrooms, smart boards, and safe play zones in Lahore.', ur: 'لاہور میں جدید ایئر کنڈیشنڈ کلاس رومز، اسمارٹ بورڈز اور محفوظ پلے زون۔' }, icon: 'home' },
-  { id: 2, cls: 'g2', cat: 'Academics', title: { en: 'Interactive Classroom Learning', ur: 'انٹرایکٹو کلاس روم تعلیم' }, desc: { en: 'Activity-based Primary & Middle school sessions guided by dedicated teachers.', ur: 'ماہر اساتذہ کی نگرانی میں سرگرمیوں پر مبنی تعلیم۔' }, icon: 'book' },
-  { id: 3, cls: 'g3', cat: 'Events', title: { en: 'Annual Sports Day 2026', ur: 'سالانہ اسپورٹس ڈے 2026' }, desc: { en: 'Track races, cricket, badminton, and house spirit across Play Group to Class 10.', ur: 'پلے گروپ تا جماعت دہم دوڑ، کرکٹ اور بیڈمنٹن مقابلے۔' }, icon: 'award' },
-  { id: 4, cls: 'g4', cat: 'Academics', title: { en: 'Art, Craft & Creative Studio', ur: 'آرٹ اینڈ کرافٹ اسٹوڈیو' }, desc: { en: 'Hands-on painting, origami, and storytelling corners for early learners.', ur: 'چھوٹے طلبہ کے لیے پینٹنگ، کرافٹ اور کہانی سنانے کے کونے۔' }, icon: 'sparkles' },
-  { id: 5, cls: 'g5', cat: 'Academics', title: { en: 'STEM & Science Exhibition', ur: 'سائنس اور روبوٹکس نمائش' }, desc: { en: 'Student-built solar circuits, physics demonstrations, and coding showcases.', ur: 'طلبہ کے تیار کردہ سولر سرکٹس، فزکس ماڈلز اور کوڈنگ پراجیکٹس۔' }, icon: 'gradCap' },
-  { id: 6, cls: 'g6', cat: 'Events', title: { en: 'Annual Prize Distribution', ur: 'سالانہ تقسیمِ انعامات تقریب' }, desc: { en: 'Celebrating academic high-achievers, top attendance streaks, and parent community.', ur: 'نمایاں طلبہ، بہترین حاضری اور والدین کے اعزاز میں تقریب۔' }, icon: 'star' },
+  { id: 1, cls: 'g1', cat: 'Campus', title: { en: 'Campus & Classrooms', ur: 'کیمپس اور کلاس رومز' }, desc: { en: 'Learning spaces used by Primary, Middle and Secondary sections.', ur: 'پرائمری، مڈل اور سیکنڈری سیکشنز کے لیے تعلیمی جگہیں۔' }, icon: 'home' },
+  { id: 2, cls: 'g2', cat: 'Academics', title: { en: 'Classroom Learning', ur: 'کلاس روم میں تعلیم' }, desc: { en: 'Daily lessons and activities across Play Group to Class 10.', ur: 'پلے گروپ سے جماعت دہم تک روزانہ کے اسباق اور سرگرمیاں۔' }, icon: 'book' },
+  { id: 3, cls: 'g3', cat: 'Events', title: { en: 'Sports & Physical Activity', ur: 'کھیل اور جسمانی سرگرمیاں' }, desc: { en: 'Team games and physical activity for students across sections.', ur: 'تمام سیکشنز کے طلبہ کے لیے ٹیم گیمز اور جسمانی سرگرمیاں۔' }, icon: 'award' },
+  { id: 4, cls: 'g4', cat: 'Academics', title: { en: 'Art & Creative Expression', ur: 'فن اور تخلیقی اظہار' }, desc: { en: 'Drawing, craft and storytelling activities for young learners.', ur: 'چھوٹے طلبہ کے لیے ڈرائنگ، کرافٹ اور کہانی سنانے کی سرگرمیاں۔' }, icon: 'sparkles' },
+  { id: 5, cls: 'g5', cat: 'Academics', title: { en: 'Science & Discovery', ur: 'سائنس اور دریافت' }, desc: { en: 'Hands-on science activities and classroom demonstrations.', ur: 'عملی سائنسی سرگرمیاں اور کلاس روم مظاہرے۔' }, icon: 'gradCap' },
+  { id: 6, cls: 'g6', cat: 'Events', title: { en: 'Assemblies & Recognition', ur: 'اسمبلی اور پذیرائی' }, desc: { en: 'School assemblies and student recognition moments.', ur: 'اسکول اسمبلیاں اور طلبہ کی پذیرائی کے لمحات۔' }, icon: 'star' },
 ];
 
 export default function GalleryClient() {
@@ -34,10 +40,10 @@ export default function GalleryClient() {
       <div className="page-head">
         <span className="eyebrow">{ur ? 'ہماری گیلری' : 'Our Gallery'}</span>
         <h1>{ur ? 'سیکھنے اور خوشی کے لمحات' : 'Moments of Learning & Joy'}</h1>
-        <p>{ur ? 'برائٹ پاتھ اسکول کی سرگرمیوں اور کیمپس زندگی کی جھلکیاں۔' : 'Explore campus life, classrooms, STEM fairs, and annual celebrations.'}</p>
+        <p>{ur ? 'برائٹ پاتھ اسکول کی سرگرمیوں اور کیمپس زندگی کی جھلکیاں۔' : 'Highlights of learning, activities and school life across Primary, Middle and Secondary.'}</p>
       </div>
 
-      <FilterChips items={cats} active={cat} onSelect={setCat} ariaLabel="Gallery category" />
+      <FilterChips items={cats} active={cat} onSelect={setCat} ariaLabel={ur ? 'گیلری کی قسم' : 'Gallery category'} />
 
       <div className="gallery-grid">
         {shown.map((item) => (
@@ -48,8 +54,8 @@ export default function GalleryClient() {
             onClick={() => setSelected(item)}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center', marginBottom: 'auto' }}>
-              <span className="badge" style={{ background: 'rgba(255,255,255,0.22)', color: '#fff' }}>
-                {item.cat}
+              <span className="badge" style={{ background: 'var(--surface-3)', color: 'var(--ink)' }}>
+                {CAT_LABELS[item.cat]?.[lang] || item.cat}
               </span>
               <Icon name="eye" size={18} />
             </div>
@@ -75,7 +81,7 @@ export default function GalleryClient() {
         {selected && (
           <div>
             <div className={`gallery-tile ${selected.cls}`} style={{ minHeight: 160, marginBottom: 16, pointerEvents: 'none' }}>
-              <Badge tone="purple">{selected.cat}</Badge>
+              <Badge tone="purple">{CAT_LABELS[selected.cat]?.[lang] || selected.cat}</Badge>
               <span style={{ fontSize: '1.15rem', marginTop: 12 }}>{tr(selected.title)}</span>
             </div>
             <p>{tr(selected.desc)}</p>

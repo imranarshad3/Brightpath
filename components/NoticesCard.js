@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useApp } from './AppProvider';
 import { Badge, Card } from './ui';
+import { formatDate } from '@/lib/format';
 
 export default function NoticesCard({ notices: liveNotices }) {
   const { lang, tr } = useApp();
@@ -24,7 +25,7 @@ export default function NoticesCard({ notices: liveNotices }) {
           <div key={n.id} className="row-item">
             <div>
               <strong>{tr(n.title)}</strong>
-              <small>{n.date}</small>
+              <small>{formatDate(n.publishedAt || n.date, lang)}</small>
             </div>
             <Badge tone="purple">{tr(n.categoryLabel)}</Badge>
           </div>

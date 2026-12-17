@@ -136,6 +136,4 @@ components/
 
 ## Contact (from the mockups)
 
-- Phone: +92 300 1234567
-- Email: info@brightpath.edu.pk
-- Address: 123 Education Road, Lahore, Pakistan
+- Public contact details are configured with `NEXT_PUBLIC_SCHOOL_EMAIL`, `NEXT_PUBLIC_SCHOOL_PHONE`, `NEXT_PUBLIC_SCHOOL_ADDRESS`, `NEXT_PUBLIC_SCHOOL_ADDRESS_UR`, `NEXT_PUBLIC_SCHOOL_HOURS`, and `NEXT_PUBLIC_SCHOOL_HOURS_UR` (see `.env.example`). Unset fields are not shown.

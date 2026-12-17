@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentProfile } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { currentAcademicYear } from '@/lib/siteConfig';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,7 +55,7 @@ export async function GET(request, { params }) {
       school: {
         name: 'BrightPath School',
         campus: 'Lahore',
-        academicYear: '2026–2027',
+        academicYear: currentAcademicYear(),
       },
     });
   } catch (err) {

@@ -558,9 +558,7 @@ export function CampusScene() {
   );
 }
 
-/* Rounded avatar portraits for the parent testimonials. When a name is
-   supplied we render an elegant monogram instead, so the portrait always
-   matches the person quoted (the demo photos are all the same family). */
+/* Rounded avatar portraits used when a parent profile has no photo. */
 export function ParentAvatar({ variant = 0, name = '' }) {
   const initials = name
     ? name

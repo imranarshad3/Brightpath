@@ -1,25 +1,12 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
 import { useApp } from './AppProvider';
 import Icon from './Icons';
-
-const SOCIALS = ['facebook', 'twitter', 'instagram', 'youtube'];
+import { SCHOOL_CONTACT } from '../lib/siteConfig';
 
 export default function Footer() {
-  const { t, showToast } = useApp();
-  const [email, setEmail] = useState('');
-
-  function handleSubscribe(e) {
-    e.preventDefault();
-    const trimmed = email.trim();
-    if (!trimmed || !trimmed.includes('@')) {
-      showToast(t.footer.newsletterInvalid);
-      return;
-    }
-    setEmail('');
-    showToast(t.footer.newsletterSuccess);
-  }
+  const { t, lang } = useApp();
+  const ur = lang === 'ur';
 
   const QUICK = [
     { href: '/', label: t.nav.home },
@@ -28,6 +15,16 @@ export default function Footer() {
     { href: '/admissions', label: t.nav.admissions },
     { href: '/lms', label: t.nav.lms },
   ];
+
+  const PORTALS = [
+    { href: '/student/primary', label: ur ? 'طالب علم پورٹل' : 'Student Portal' },
+    { href: '/parent', label: ur ? 'والدین پورٹل' : 'Parent Portal' },
+    { href: '/teacher', label: ur ? 'اساتذہ پورٹل' : 'Teacher Portal' },
+    { href: '/portals', label: ur ? 'تمام پورٹلز' : 'All Portals' },
+  ];
+
+  const hasContact = Boolean(SCHOOL_CONTACT.phone || SCHOOL_CONTACT.email || SCHOOL_CONTACT.address);
+  const address = ur && SCHOOL_CONTACT.addressUr ? SCHOOL_CONTACT.addressUr : SCHOOL_CONTACT.address;
 
   return (
     <footer className="site-footer">
@@ -58,52 +55,60 @@ export default function Footer() {
         </div>
 
         <div className="footer-col">
-          <h4>{t.footer.contactUs}</h4>
-          <p className="footer-contact-line">
-            <Icon name="phone" size={15} />
-            <span dir="ltr">+92 300 1234567</span>
-          </p>
-          <p className="footer-contact-line">
-            <Icon name="mail" size={15} />
-            <span dir="ltr">info@brightpath.edu.pk</span>
+          <h4>{t.footer.portals}</h4>
+          <p className="footer-links">
+            {PORTALS.map((l, i) => (
+              <span key={l.href}>
+                {i > 0 && <span className="dot-sep">|</span>}
+                <Link href={l.href}>{l.label}</Link>
+              </span>
+            ))}
           </p>
         </div>
 
         <div className="footer-col">
-          <h4>{t.footer.followUs}</h4>
-          <div className="footer-socials">
-            {SOCIALS.map((s) => (
-              <Link key={s} href="/contact" className="social-dot" aria-label={s}>
-                <Icon name={s} size={16} />
-              </Link>
-            ))}
-          </div>
-          <h4 className="footer-sub-title">{t.footer.subscribeTitle}</h4>
-          <form className="newsletter" onSubmit={handleSubscribe} noValidate>
-            <label htmlFor="footer-newsletter" className="sr-only">
-              {t.footer.newsletterPlaceholder}
-            </label>
-            <input
-              id="footer-newsletter"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={t.footer.newsletterPlaceholder}
-              autoComplete="email"
-            />
-            <button type="submit" aria-label={t.footer.subscribe}>
-              <Icon name="send" size={16} />
-            </button>
-          </form>
+          <h4>{t.footer.contactUs}</h4>
+          {hasContact ? (
+            <>
+              {address && (
+                <p className="footer-contact-line">
+                  <Icon name="mapPin" size={15} />
+                  <span>{address}</span>
+                </p>
+              )}
+              {SCHOOL_CONTACT.phone && (
+                <p className="footer-contact-line">
+                  <Icon name="phone" size={15} />
+                  <span dir="ltr">{SCHOOL_CONTACT.phone}</span>
+                </p>
+              )}
+              {SCHOOL_CONTACT.email && (
+                <p className="footer-contact-line">
+                  <Icon name="mail" size={15} />
+                  <a href={`mailto:${SCHOOL_CONTACT.email}`} dir="ltr">{SCHOOL_CONTACT.email}</a>
+                </p>
+              )}
+              <p className="footer-contact-line">
+                <Link href="/contact">{ur ? 'رابطہ صفحہ' : 'Contact page'}</Link>
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="footer-contact-line">{t.footer.contactUnavailable}</p>
+              <p className="footer-contact-line">
+                <Link href="/contact">{ur ? 'رابطہ صفحہ دیکھیں' : 'Open contact page'}</Link>
+              </p>
+            </>
+          )}
         </div>
       </div>
 
       <div className="bottom">
         {t.footer.rights}
         <span className="dot-sep">|</span>
-        <Link href="/about" className="inline-link">{t.footer.privacy}</Link>
+        <Link href="/privacy" className="inline-link">{t.footer.privacy}</Link>
         <span className="dot-sep">|</span>
-        <Link href="/contact" className="inline-link">{t.footer.terms}</Link>
+        <Link href="/terms" className="inline-link">{t.footer.terms}</Link>
         <span className="dot-sep">|</span>
         <Link href="/gallery" className="inline-link">{t.nav.gallery}</Link>
       </div>

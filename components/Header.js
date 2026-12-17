@@ -153,16 +153,16 @@ export default function Header() {
           <div className="topbar-inner">
             <span className="topbar-note">
               <Icon name="sparkles" size={13} />
-              {ur ? 'سیشن 2027 کے داخلے کھل گئے' : 'Admissions for Session 2027 are now open'}
+              {ur ? 'داخلہ معلومات اور درخواست کا طریقہ دیکھیں' : 'Admissions information and how to apply'}
             </span>
             <Link href="/admissions" className="topbar-link">
-              <span>{ur ? 'کیمپس ٹور بک کریں' : 'Book a campus tour'}</span>
+              <span>{ur ? 'داخلہ صفحہ دیکھیں' : 'View admissions'}</span>
               <Icon name="arrowRight" size={13} flipRtl />
             </Link>
           </div>
         </div>
       )}
-      <nav className="nav" aria-label="Primary navigation">
+      <nav className="nav" aria-label={t.nav.primaryNav || (ur ? 'مرکزی نیویگیشن' : 'Primary navigation')}>
         <Link href="/" className="logo">
           <img src="/images/logo.png" alt="" className="logo-shield" width="52" height="58" />
           <span>
@@ -305,7 +305,7 @@ export default function Header() {
             type="button"
             className="lang"
             onClick={toggleLang}
-            aria-label={t.langSwitchLabel}
+            aria-label={`${t.langSwitchLabel}: ${lang === 'en' ? 'EN / اردو' : 'اردو / EN'}`}
             title={t.langSwitchLabel}
           >
             <Icon name="globe" size={16} />
@@ -314,7 +314,7 @@ export default function Header() {
           </button>
 
           <Link
-            href={isSignedIn ? '/student/primary' : '/sign-in'}
+            href={isSignedIn ? '/portals' : '/sign-in'}
             className="btn login-btn"
             aria-label={isSignedIn ? t.nav.account : t.nav.login}
           >
@@ -342,7 +342,7 @@ export default function Header() {
       </nav>
 
       {mobileOpen && (
-        <div id="mobile-drawer" className="mobile-drawer" role="region" aria-label="Mobile navigation">
+        <div id="mobile-drawer" className="mobile-drawer" role="region" aria-label={ur ? 'موبائل نیویگیشن' : 'Mobile navigation'}>
           <div className="container mobile-drawer-inner">
             <div className="mobile-links">
               {LINKS.map((l) => {
@@ -380,7 +380,7 @@ export default function Header() {
             </div>
             <div className="mobile-drawer-actions">
               <Link
-                href={isSignedIn ? '/student/primary' : '/sign-in'}
+                href={isSignedIn ? '/portals' : '/sign-in'}
                 className="btn btn-block"
               >
                 <Icon name="user" size={16} />

@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '../../components/AppProvider';
@@ -6,8 +7,8 @@ import DashboardLayout from '../../components/DashboardLayout';
 import Icon from '../../components/Icons';
 import StatCard from '../../components/StatCard';
 import NoticesCard from '../../components/NoticesCard';
-import { EXAM_SCHEDULE_SECONDARY } from '@/lib/schoolData';
 import { useProfile } from '../../lib/useProfile';
+import { formatDate, sectionLabel, sectionShortLabel, statusLabel } from '@/lib/format';
 
 const EMPTY = [];
 import {
@@ -34,11 +35,17 @@ export default function PrincipalClient({ initialProfile, data }) {
   const notices = data?.notices || EMPTY;
   const sectionStats = data?.sectionStats || EMPTY;
 
-  const sectionChart = sectionStats.map((s) => ({
-    label: s.section === 'Primary' ? 'PG–4' : s.section === 'Middle' ? 'Class 5–8' : 'Class 9–10',
-    primary: s.attendance,
-    secondary: 100 - s.attendance,
-  }));
+  const sectionChart = sectionStats
+    .filter((s) => s.attendance != null)
+    .map((s) => ({
+      label: s.section === 'Primary'
+        ? (lang === 'ur' ? 'پلے گروپ–4' : 'PG–4')
+        : s.section === 'Middle'
+          ? (lang === 'ur' ? 'جماعت 5–8' : 'Class 5–8')
+          : (lang === 'ur' ? 'جماعت 9–10' : 'Class 9–10'),
+      primary: s.attendance,
+      secondary: 100 - s.attendance,
+    }));
 
   async function addNotice(form) {
     const res = await fetch('/api/notices', {
@@ -69,12 +76,16 @@ export default function PrincipalClient({ initialProfile, data }) {
 
   const stats = useMemo(() => {
     const honorCount = students.filter((s) => s.avgMarks >= 90).length;
-    const avgAtt = students.length
-      ? Math.round(students.reduce((sum, s) => sum + s.attendancePct, 0) / students.length)
-      : 92;
+    const withAttendance = students.filter((s) => s.attendancePct != null);
+    const avgAtt = withAttendance.length
+      ? Math.round(withAttendance.reduce((sum, s) => sum + s.attendancePct, 0) / withAttendance.length)
+      : null;
     const avgScore = results.length
-      ? Math.round(results.reduce((sum, r) => sum + r.marks, 0) / results.length)
-      : 91;
+      ? Math.round(
+          results.reduce((sum, r) => sum + (Number(r.marks) / Number(r.total || 100)) * 100, 0) /
+            results.length
+        )
+      : null;
     return { honorCount, avgAtt, avgScore };
   }, [students, results]);
 
@@ -121,29 +132,29 @@ export default function PrincipalClient({ initialProfile, data }) {
       <div className="stat-row">
         <StatCard
           label={lang === 'ur' ? 'مجموعی حاضری' : 'Campus Attendance'}
-          value={`${stats.avgAtt}%`}
-          delta="All sections healthy"
+          value={stats.avgAtt == null ? '—' : `${stats.avgAtt}%`}
+          delta={stats.avgAtt == null ? (lang === 'ur' ? 'حاضری کا ریکارڈ نہیں' : 'No attendance records yet') : (lang === 'ur' ? 'درج شدہ حاضری کی اوسط' : 'Average of recorded attendance')}
           icon="checkCircle"
           tile="tile-green"
         />
         <StatCard
           label={lang === 'ur' ? 'تعلیمی اوسط' : 'Academic Term Avg'}
-          value={`${stats.avgScore}%`}
-          delta="Grade A+ Target"
+          value={stats.avgScore == null ? '—' : `${stats.avgScore}%`}
+          delta={stats.avgScore == null ? (lang === 'ur' ? 'نتائج درج نہیں' : 'No results recorded yet') : (lang === 'ur' ? 'درج شدہ نتائج کی اوسط' : 'Average of recorded results')}
           icon="chart"
           tile="tile-purple"
         />
         <StatCard
           label={lang === 'ur' ? 'آنر رول طلبہ' : 'Honor Roll Students'}
           value={stats.honorCount}
-          delta="Scored 90%+"
+          delta={lang === 'ur' ? '90% یا زائد اوسط' : 'Average 90%+'}
           icon="award"
           tile="tile-amber"
         />
         <StatCard
           label={lang === 'ur' ? 'فعال اعلانات' : 'Active Notices'}
           value={notices.length}
-          delta="Broadcast live"
+          delta={lang === 'ur' ? 'شائع شدہ اعلانات' : 'Published notices'}
           icon="bell"
           tile="tile-blue"
         />
@@ -155,11 +166,20 @@ export default function PrincipalClient({ initialProfile, data }) {
             <h3 style={{ marginBottom: 14 }}>
               {lang === 'ur' ? 'سیکشن کے لحاظ سے حاضری موازنہ' : 'Attendance by Academic Level'}
             </h3>
-            <BarChart
-              data={sectionChart}
-              primaryLabel={lang === 'ur' ? 'حاضری %' : 'Present %'}
-              secondaryLabel={lang === 'ur' ? 'غیر حاضر %' : 'Absent %'}
-            />
+            {sectionChart.length ? (
+              <BarChart
+                data={sectionChart}
+                lang={lang}
+                primaryLabel={lang === 'ur' ? 'حاضری %' : 'Present %'}
+                secondaryLabel={lang === 'ur' ? 'غیر حاضر %' : 'Absent %'}
+              />
+            ) : (
+              <p style={{ color: 'var(--muted)', margin: 0 }}>
+                {lang === 'ur'
+                  ? 'ابھی کسی سیکشن کا حاضری ریکارڈ موجود نہیں۔'
+                  : 'No attendance records have been logged for any section yet.'}
+              </p>
+            )}
           </Card>
 
           <Card>
@@ -167,16 +187,29 @@ export default function PrincipalClient({ initialProfile, data }) {
               {lang === 'ur' ? 'سیکشن کارکردگی' : 'Section Academic Benchmark'}
             </h3>
             <div className="list-stack">
+              {sectionStats.every((s) => s.students === 0) && (
+                <p style={{ color: 'var(--muted)', margin: 0 }}>
+                  {lang === 'ur' ? 'ابھی کوئی طالب علم درج نہیں۔' : 'No students are enrolled yet.'}
+                </p>
+              )}
               {sectionStats.map((s) => (
-                <ProgressBar
-                  key={s.section}
-                  value={s.average}
-                  label={
-                    lang === 'ur'
-                      ? `${s.section} — ${s.students} طلبہ`
-                      : `${s.section} — ${s.students} students`
-                  }
-                />
+                s.students === 0 ? null : s.average == null ? (
+                  <p key={s.section} style={{ color: 'var(--muted)', margin: 0 }}>
+                    {lang === 'ur'
+                      ? `${sectionLabel(s.section, lang)} — ${s.students} طلبہ · ابھی کوئی نتیجہ درج نہیں`
+                      : `${sectionLabel(s.section, lang)} — ${s.students} students · no results recorded yet`}
+                  </p>
+                ) : (
+                  <ProgressBar
+                    key={s.section}
+                    value={s.average}
+                    label={
+                      lang === 'ur'
+                        ? `${sectionLabel(s.section, lang)} — ${s.students} طلبہ`
+                        : `${sectionLabel(s.section, lang)} — ${s.students} students`
+                    }
+                  />
+                )
               ))}
             </div>
           </Card>
@@ -184,18 +217,15 @@ export default function PrincipalClient({ initialProfile, data }) {
           <NoticesCard notices={notices} />
 
           <Card>
-            <h3 style={{ marginBottom: 14 }}>{lang === 'ur' ? 'آنے والے امتحانات' : 'Upcoming Exams'}</h3>
-            <div className="list-stack">
-              {EXAM_SCHEDULE_SECONDARY.map((e) => (
-                <div key={e.date} className="row-item">
-                  <div>
-                    <strong>{tr(e.subject)}</strong>
-                    <small>{tr(e.day)} • {e.time}</small>
-                  </div>
-                  <Badge tone="blue">{e.date}</Badge>
-                </div>
-              ))}
-            </div>
+            <h3 style={{ marginBottom: 14 }}>{lang === 'ur' ? 'امتحانی شیڈول' : 'Examination Schedule'}</h3>
+            <p style={{ color: 'var(--muted)', margin: '0 0 12px' }}>
+              {lang === 'ur'
+                ? 'امتحانی ڈیٹ شیٹ جاری ہونے پر اطلاعات میں شائع کی جائے گی۔'
+                : 'Exam datesheets are published through Notices when the school releases them.'}
+            </p>
+            <Link href="/notices" className="btn btn-ghost btn-sm">
+              {lang === 'ur' ? 'اعلانات دیکھیں' : 'View Notices'}
+            </Link>
           </Card>
         </div>
       )}
@@ -209,15 +239,23 @@ export default function PrincipalClient({ initialProfile, data }) {
             columns={[
               { key: 'name', label: lang === 'ur' ? 'طالب علم' : 'Student' },
               { key: 'className', label: lang === 'ur' ? 'جماعت' : 'Class' },
-              { key: 'section', label: lang === 'ur' ? 'سیکشن' : 'Section' },
-              { key: 'attendancePct', label: 'Attendance', numeric: true, render: (r) => <strong className="num">{r.attendancePct}%</strong> },
+              { key: 'section', label: lang === 'ur' ? 'سیکشن' : 'Section', render: (r) => sectionShortLabel(r.section, lang) },
+              { key: 'attendancePct', label: lang === 'ur' ? 'حاضری' : 'Attendance', numeric: true, render: (r) => <strong className="num">{r.attendancePct == null ? '—' : `${r.attendancePct}%`}</strong> },
               {
                 key: 'status',
-                label: 'Standing',
+                label: lang === 'ur' ? 'صورتحال' : 'Standing',
                 render: (r) => (
-                  <Badge tone={r.attendancePct >= 92 ? 'green' : r.attendancePct >= 85 ? 'amber' : 'red'}>
-                    {r.attendancePct >= 92 ? 'Excellent' : r.attendancePct >= 85 ? 'Watchlist' : 'Action Required'}
-                  </Badge>
+                  r.attendancePct == null ? (
+                    <Badge tone="purple">{lang === 'ur' ? 'ریکارڈ نہیں' : 'No records'}</Badge>
+                  ) : (
+                    <Badge tone={r.attendancePct >= 92 ? 'green' : r.attendancePct >= 85 ? 'amber' : 'red'}>
+                      {r.attendancePct >= 92
+                        ? (lang === 'ur' ? 'بہترین' : 'Excellent')
+                        : r.attendancePct >= 85
+                          ? (lang === 'ur' ? 'زیرِ نگرانی' : 'Watchlist')
+                          : (lang === 'ur' ? 'توجہ درکار' : 'Action Required')}
+                    </Badge>
+                  )
                 ),
               },
             ]}
@@ -233,12 +271,12 @@ export default function PrincipalClient({ initialProfile, data }) {
           </h3>
           <Table
             columns={[
-              { key: 'studentName', label: 'Student' },
-              { key: 'className', label: 'Class' },
-              { key: 'section', label: 'Section' },
-              { key: 'subject', label: 'Subject' },
-              { key: 'marks', label: 'Score', numeric: true, render: (r) => <span className="num">{r.marks}/{r.total}</span> },
-              { key: 'grade', label: 'Grade', render: (r) => <Badge tone="purple">{r.grade}</Badge> },
+              { key: 'studentName', label: lang === 'ur' ? 'طالب علم' : 'Student' },
+              { key: 'className', label: lang === 'ur' ? 'جماعت' : 'Class' },
+              { key: 'section', label: lang === 'ur' ? 'سیکشن' : 'Section', render: (r) => sectionShortLabel(r.section, lang) },
+              { key: 'subject', label: lang === 'ur' ? 'مضمون' : 'Subject' },
+              { key: 'marks', label: lang === 'ur' ? 'نمبر' : 'Score', numeric: true, render: (r) => <span className="num">{r.marks}/{r.total}</span> },
+              { key: 'grade', label: lang === 'ur' ? 'گریڈ' : 'Grade', render: (r) => <Badge tone="purple">{r.grade}</Badge> },
             ]}
             rows={results}
           />
@@ -250,11 +288,11 @@ export default function PrincipalClient({ initialProfile, data }) {
           <h3 style={{ marginBottom: 14 }}>{lang === 'ur' ? 'اساتذہ کارکردگی اور تفویض' : 'Faculty Supervision Roster'}</h3>
           <Table
             columns={[
-              { key: 'name', label: 'Teacher' },
-              { key: 'subject', label: 'Subject' },
-              { key: 'classes', label: 'Classes Assigned' },
-              { key: 'email', label: 'Email' },
-              { key: 'status', label: 'Status', render: (r) => <Badge tone={r.status === 'Active' ? 'green' : 'amber'}>{r.status}</Badge> },
+              { key: 'name', label: lang === 'ur' ? 'استاد' : 'Teacher' },
+              { key: 'subject', label: lang === 'ur' ? 'مضمون' : 'Subject' },
+              { key: 'classes', label: lang === 'ur' ? 'تفویض شدہ جماعتیں' : 'Classes Assigned' },
+              { key: 'email', label: lang === 'ur' ? 'ای میل' : 'Email' },
+              { key: 'status', label: lang === 'ur' ? 'حالت' : 'Status', render: (r) => <Badge tone={r.status === 'Active' ? 'green' : 'amber'}>{statusLabel(r.status, lang)}</Badge> },
             ]}
             rows={teachers}
           />
@@ -270,13 +308,18 @@ export default function PrincipalClient({ initialProfile, data }) {
             </Button>
           </div>
           <div className="list-stack">
+            {!notices.length && (
+              <p style={{ color: 'var(--muted)', margin: 0 }}>
+                {lang === 'ur' ? 'ابھی کوئی اعلان شائع نہیں ہوا۔' : 'No notices have been published yet.'}
+              </p>
+            )}
             {notices.map((n) => (
               <div key={n.id} className="row-item">
                 <div>
                   <strong>{tr(n.title)}</strong>
                   <small>{tr(n.body)}</small>
                   <small style={{ display: 'block', marginTop: 4 }}>
-                    {n.date} • Audience: {n.audience}
+                    {formatDate(n.publishedAt || n.date, lang)} • {lang === 'ur' ? 'سامعین' : 'Audience'}: {lang === 'ur' && n.audience === 'All' ? 'تمام' : n.audience}
                   </small>
                 </div>
                 <Badge tone="purple">{tr(n.categoryLabel)}</Badge>
@@ -292,15 +335,15 @@ export default function PrincipalClient({ initialProfile, data }) {
         title={lang === 'ur' ? 'نیا سرکاری اعلان شائع کریں' : 'Publish Official Notice'}
       >
         <form onSubmit={publishNotice}>
-          <FormField label="Notice Title (English)" htmlFor="pn-title" required>
+          <FormField label={lang === 'ur' ? 'اعلان کا عنوان (انگریزی)' : 'Notice Title (English)'} htmlFor="pn-title" required>
             <Input
               id="pn-title"
               value={form.titleEn}
               onChange={(e) => setForm({ ...form, titleEn: e.target.value })}
-              placeholder="e.g., Sports Day & PTM Schedule"
+              placeholder={lang === 'ur' ? 'مثلاً اسپورٹس ڈے اور والدین ملاقات کا شیڈول' : 'e.g., Sports Day & PTM Schedule'}
             />
           </FormField>
-          <FormField label="Notice Title (Urdu — optional)" htmlFor="pn-ur">
+          <FormField label={lang === 'ur' ? 'اعلان کا عنوان (اردو — اختیاری)' : 'Notice Title (Urdu — optional)'} htmlFor="pn-ur">
             <Input
               id="pn-ur"
               value={form.titleUr}
@@ -309,45 +352,45 @@ export default function PrincipalClient({ initialProfile, data }) {
             />
           </FormField>
           <div className="grid grid-2">
-            <FormField label="Category" htmlFor="pn-cat">
+            <FormField label={lang === 'ur' ? 'قسم' : 'Category'} htmlFor="pn-cat">
               <Select
                 id="pn-cat"
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
               >
-                <option value="Events">Events</option>
-                <option value="Exams">Exams</option>
-                <option value="Holidays">Holidays</option>
-                <option value="Fees">Fees</option>
+                <option value="Events">{lang === 'ur' ? 'تقریبات' : 'Events'}</option>
+                <option value="Exams">{lang === 'ur' ? 'امتحانات' : 'Exams'}</option>
+                <option value="Holidays">{lang === 'ur' ? 'تعطیلات' : 'Holidays'}</option>
+                <option value="Fees">{lang === 'ur' ? 'فیس' : 'Fees'}</option>
               </Select>
             </FormField>
-            <FormField label="Target Audience" htmlFor="pn-aud">
+            <FormField label={lang === 'ur' ? 'ہدف سامعین' : 'Target Audience'} htmlFor="pn-aud">
               <Select
                 id="pn-aud"
                 value={form.audience}
                 onChange={(e) => setForm({ ...form, audience: e.target.value })}
               >
-                <option value="All">All (Campus-Wide)</option>
-                <option value="Parents">Parents</option>
-                <option value="Students">Students</option>
-                <option value="Teachers">Teachers</option>
+                <option value="All">{lang === 'ur' ? 'تمام (پورا کیمپس)' : 'All (Campus-Wide)'}</option>
+                <option value="Parents">{lang === 'ur' ? 'والدین' : 'Parents'}</option>
+                <option value="Students">{lang === 'ur' ? 'طلبہ' : 'Students'}</option>
+                <option value="Teachers">{lang === 'ur' ? 'اساتذہ' : 'Teachers'}</option>
               </Select>
             </FormField>
           </div>
-          <FormField label="Announcement Details" htmlFor="pn-body" required>
+          <FormField label={lang === 'ur' ? 'اعلان کی تفصیل' : 'Announcement Details'} htmlFor="pn-body" required>
             <Textarea
               id="pn-body"
               rows={3}
               value={form.bodyEn}
               onChange={(e) => setForm({ ...form, bodyEn: e.target.value })}
-              placeholder="Write clear instructions for students and parents..."
+              placeholder={lang === 'ur' ? 'طلبہ اور والدین کے لیے واضح ہدایات لکھیں…' : 'Write clear instructions for students and parents...'}
             />
           </FormField>
           <div className="actions-row" style={{ justifyContent: 'flex-end' }}>
             <Button variant="ghost" onClick={() => setNoticeModal(false)}>
-              Cancel
+              {lang === 'ur' ? 'منسوخ' : 'Cancel'}
             </Button>
-            <Button type="submit">Publish Notice</Button>
+            <Button type="submit">{lang === 'ur' ? 'اعلان شائع کریں' : 'Publish Notice'}</Button>
           </div>
         </form>
       </Modal>

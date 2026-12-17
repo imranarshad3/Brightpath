@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'Accountant Portal — BrightPath School & LMS',
-  description: 'Manage fee collection, pending challans, financial summary, and receipt ledger.',
+  description: 'Manage fee collection, pending challans, financial summary, and the fee ledger.',
 };
 
 export default async function AccountantPage() {

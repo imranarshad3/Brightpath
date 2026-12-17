@@ -5,10 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useApp } from '../../../components/AppProvider';
 import Icon from '../../../components/Icons';
 import { ProgramKid } from '../../../components/Illustrations';
-import StudentSidebar from '../../../components/StudentSidebar';
+import DashboardLayout from '../../../components/DashboardLayout';
 import { Badge, BarChart, Button, Card, Modal, ProgressRing, Table, Tabs } from '../../../components/ui';
-import { EXAM_SCHEDULE_SECONDARY } from '@/lib/schoolData';
 import { useProfile } from '../../../lib/useProfile';
+import { formatDate, statusLabel, termLabel } from '@/lib/format';
 
 const QUICK = [
   { href: '/courses', icon: 'video', en: 'Live Lectures', sub: 'Join Now', ur: 'لائیو لیکچرز', subUr: 'ابھی شامل ہوں' },
@@ -16,12 +16,6 @@ const QUICK = [
   { href: '/results', icon: 'chart', en: 'Results', sub: 'Check Marks', ur: 'نتائج', subUr: 'نمبر دیکھیں' },
   { href: '/courses', icon: 'download', en: 'Study Material', sub: 'Download', ur: 'مطالعاتی مواد', subUr: 'ڈاؤن لوڈ' },
 ];
-const PERF = [
-  { en: 'Tests', ur: 'ٹیسٹ', v: 92, color: '#6e4cf5' },
-  { en: 'Assignments', ur: 'اسائنمنٹس', v: 88, color: '#22c55e' },
-  { en: 'Attendance', ur: 'حاضری', v: 95, color: '#f59e0b' },
-];
-
 const EMPTY = [];
 
 export default function SecondaryStudentClient({ initialProfile, data }) {
@@ -30,10 +24,12 @@ export default function SecondaryStudentClient({ initialProfile, data }) {
   const homework = data?.homework || EMPTY;
   const lectures = data?.lectures || EMPTY;
   const results = data?.results || EMPTY;
+  const notices = data?.notices || EMPTY;
   const { profile } = useProfile(initialProfile);
+  const [quests, setQuests] = useState(homework);
 
   async function toggleHomeworkStatus(id) {
-    const row = homework.find((h) => h.id === id);
+    const row = quests.find((h) => h.id === id);
     const next = row?.status === 'Submitted' ? 'Pending' : 'Submitted';
     const res = await fetch(`/api/homework/${id}`, {
       method: 'PATCH',
@@ -41,28 +37,71 @@ export default function SecondaryStudentClient({ initialProfile, data }) {
       body: JSON.stringify({ status: next }),
     });
     if (!res.ok) throw new Error('submit failed');
+    const payload = await res.json().catch(() => ({}));
+    const earned = next === 'Submitted' ? Number(payload.submission?.stars ?? 0) || 0 : 0;
+    setQuests((rows) => rows.map((r) => (r.id === id ? { ...r, status: next, stars: earned } : r)));
     router.refresh();
   }
   const [tab, setTab] = useState('analytics');
   const [activeLecture, setActiveLecture] = useState(null);
 
-  const displayName = profile?.full_name || (lang === 'ur' ? 'احمد رضا' : 'Ahmed Raza');
+  const displayName = profile?.full_name || (lang === 'ur' ? 'طالب علم' : 'Student');
   const displayClass = profile?.class_name
     ? `${profile.class_name} (${lang === 'ur' ? 'میٹرک 9–10' : 'Class 9 – 10'})`
-    : lang === 'ur'
-    ? 'جماعت 10-A (میٹرک 9–10)'
-    : 'Class 10-A (Class 9 – 10)';
+    : (lang === 'ur' ? 'سیکنڈری سیکشن (جماعت 9–10)' : 'Secondary (Class 9–10)');
   const firstName = displayName.split(' ')[0];
 
-  const myHomework = homework.filter((h) => h.section === 'Secondary');
-  const myLectures = lectures.filter((l) => l.level === 'Secondary' || l.level === 'Middle');
+  const myHomework = quests.filter((h) => h.section === 'Secondary');
+  const myLectures = lectures.filter((l) => l.level === 'Secondary');
   const myResults = results.filter((r) => r.section === 'Secondary');
   const shortLabel = { Physics: 'Physics', Chemistry: 'Chem', Mathematics: 'Math', 'Computer Science': 'Comp Sci' };
-  const chartData = myResults.map((r) => ({
-    label: shortLabel[r.subject] || r.subject,
-    primary: r.marks,
-    secondary: 100 - r.marks,
-  }));
+  const resultPct = (r) => {
+    const total = Number(r.total) || 100;
+    const pct = Math.round((Number(r.marks) / total) * 100);
+    return Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : null;
+  };
+  const chartData = myResults
+    .map((r) => {
+      const pct = resultPct(r);
+      return pct == null ? null : {
+        label: shortLabel[r.subject] || r.subject,
+        primary: pct,
+        secondary: 100 - pct,
+      };
+    })
+    .filter(Boolean);
+  const overall = chartData.length
+    ? Math.round(chartData.reduce((sum, r) => sum + r.primary, 0) / chartData.length)
+    : null;
+  const attendancePct = data?.attendance?.percentage;
+  const hasAttendance = typeof attendancePct === 'number';
+  const submittedCount = myHomework.filter((h) => h.status === 'Submitted').length;
+  const homeworkPct = myHomework.length
+    ? Math.round((submittedCount / myHomework.length) * 100)
+    : null;
+  const perfRows = [
+    {
+      key: 'results',
+      en: 'Recorded Results',
+      ur: 'درج شدہ نتائج',
+      value: overall,
+      tone: 'green',
+    },
+    {
+      key: 'attendance',
+      en: 'Attendance',
+      ur: 'حاضری',
+      value: hasAttendance ? attendancePct : null,
+      tone: 'amber',
+    },
+    {
+      key: 'assignments',
+      en: 'Homework Submitted',
+      ur: 'جمع کردہ ہوم ورک',
+      value: homeworkPct,
+      tone: 'purple',
+    },
+  ];
 
   const TABS = [
     { id: 'analytics', label: lang === 'ur' ? 'کارکردگی تجزیہ' : 'Analytics', icon: 'chart' },
@@ -72,15 +111,7 @@ export default function SecondaryStudentClient({ initialProfile, data }) {
   ];
 
   return (
-    <div className="container page">
-      <div className="dash">
-        <StudentSidebar
-          name={displayName}
-          cls={displayClass}
-          dashboardHref="/student/secondary"
-        />
-
-        <div className="dash-main">
+    <DashboardLayout profile={profile} who={displayName}>
           <div className="dash-hero navy">
             <h1>
               {lang === 'ur' ? `خوش آمدید، ${firstName}!` : `Welcome Back, ${firstName}!`}
@@ -104,72 +135,103 @@ export default function SecondaryStudentClient({ initialProfile, data }) {
 
           <div className="split-2" style={{ marginBottom: 20 }}>
             <Card>
-              <h3 style={{ marginBottom: 14 }}>{lang === 'ur' ? 'آپ کی کارکردگی' : 'Your Performance'}</h3>
-              <div className="perf">
-                <ProgressRing value={92} size={104} label="Overall performance" />
-                <ul className="perf-list">
-                  {PERF.map((x) => (
-                    <li key={x.en}>
-                      <i style={{ background: x.color }} />
+              <h3 style={{ marginBottom: 14 }}>{lang === 'ur' ? 'آپ کا تعلیمی خلاصہ' : 'Your Academic Summary'}</h3>
+              {overall == null ? (
+                <p style={{ color: 'var(--muted)', margin: 0 }}>
+                  {lang === 'ur'
+                    ? 'ابھی کوئی نتیجہ درج نہیں ہوا، اس لیے اوسط کارکردگی دستیاب نہیں۔'
+                    : 'No results have been recorded yet, so an overall average is not available.'}
+                </p>
+              ) : (
+                <div className="perf">
+                  <ProgressRing value={overall} size={104} label={lang === 'ur' ? 'درج شدہ نتائج کا اوسط' : 'Average recorded results'} />
+                  <ul className="perf-list">
+                    {perfRows.map((x) => (
+                      <li key={x.key}>
+                        <span>{lang === 'ur' ? x.ur : x.en}</span>
+                        <b className="num">{x.value == null ? '—' : `${x.value}%`}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {overall == null && (
+                <ul className="perf-list" style={{ marginTop: 12 }}>
+                  {perfRows.map((x) => (
+                    <li key={x.key}>
                       <span>{lang === 'ur' ? x.ur : x.en}</span>
-                      <b className="num">{x.v}%</b>
+                      <b className="num">{x.value == null ? '—' : `${x.value}%`}</b>
                     </li>
                   ))}
                 </ul>
-              </div>
+              )}
             </Card>
             <Card>
               <div className="card-head">
-                <h3>{lang === 'ur' ? 'حالیہ سرگرمی' : 'Recent Activity'}</h3>
-                <Link href="/results" className="text-link">{lang === 'ur' ? 'سب دیکھیں' : 'View All'} →</Link>
+                <h3>{lang === 'ur' ? 'آنے والا ہوم ورک' : 'Upcoming Homework'}</h3>
+                <Link href="/notices" className="text-link">{lang === 'ur' ? 'اعلانات دیکھیں' : 'View Notices'} →</Link>
               </div>
               <div className="list-stack">
-                <div className="row-item">
-                  <div>
-                    <strong>{lang === 'ur' ? 'مکمل: الجبرا کوئز' : 'Completed: Algebra Quiz'}</strong>
-                    <small>{lang === 'ur' ? '2 گھنٹے پہلے' : '2 hours ago'}</small>
+                {!myHomework.length && (
+                  <p style={{ color: 'var(--muted)', margin: 0 }}>
+                    {lang === 'ur' ? 'ابھی کوئی ہوم ورک تفویض نہیں ہوا۔' : 'No homework has been assigned yet.'}
+                  </p>
+                )}
+                {myHomework.slice(0, 3).map((hw) => (
+                  <div key={hw.id} className="row-item">
+                    <div>
+                      <strong>{hw.subject}: {tr(hw.title)}</strong>
+                      <small>{lang === 'ur' ? 'آخری تاریخ' : 'Due'} {formatDate(hw.dueDate || hw.due, lang)}</small>
+                    </div>
+                    <Badge tone={hw.status === 'Submitted' ? 'green' : 'amber'}>{statusLabel(hw.status, lang)}</Badge>
                   </div>
-                </div>
-                <div className="row-item">
-                  <div>
-                    <strong>{lang === 'ur' ? 'دیکھا: مثلثیات لیکچر' : 'Watched: Trigonometry Lecture'}</strong>
-                    <small>{lang === 'ur' ? '3 گھنٹے پہلے' : '3 hours ago'}</small>
-                  </div>
-                </div>
+                ))}
               </div>
             </Card>
           </div>
 
-          <Tabs tabs={TABS} active={tab} onChange={setTab} ariaLabel="Secondary student tabs" />
+          <Tabs tabs={TABS} active={tab} onChange={setTab} ariaLabel={lang === 'ur' ? 'سیکنڈری طالب علم کے حصے' : 'Secondary student tabs'} />
 
           {tab === 'analytics' && (
             <div className="split-2">
               <Card>
                 <div className="card-head">
                   <h3>{lang === 'ur' ? 'مضمون وار کارکردگی' : 'Subject Score Analytics'}</h3>
-                  <Badge tone="purple">Mid-Term 2026</Badge>
+                  <Badge tone="purple">{myResults.length} {lang === 'ur' ? 'نتائج' : 'results'}</Badge>
                 </div>
-                <BarChart
-                  data={chartData}
-                  primaryLabel={lang === 'ur' ? 'حاصل شدہ %' : 'Score %'}
-                  secondaryLabel={lang === 'ur' ? 'بہتری کا مارجن' : 'Improvement Margin'}
-                />
+                {chartData.length ? (
+                  <BarChart
+                    data={chartData}
+                    lang={lang}
+                    primaryLabel={lang === 'ur' ? 'حاصل شدہ %' : 'Score %'}
+                    secondaryLabel={lang === 'ur' ? 'باقی %' : 'Remaining %'}
+                  />
+                ) : (
+                  <p style={{ color: 'var(--muted)', margin: 0 }}>
+                    {lang === 'ur' ? 'ابھی کوئی نتیجہ درج نہیں ہوا۔' : 'No results have been recorded yet.'}
+                  </p>
+                )}
               </Card>
 
               <Card>
                 <div className="card-head">
                   <h3>{lang === 'ur' ? 'تفصیلی نمبرز' : 'Subject Grades'}</h3>
-                  <Link href="/results" className="text-link">Official Transcript →</Link>
+                  <Link href="/results" className="text-link">{lang === 'ur' ? 'تمام نتائج' : 'All Results'} →</Link>
                 </div>
                 <div className="list-stack">
+                  {!myResults.length && (
+                    <p style={{ color: 'var(--muted)', margin: 0 }}>
+                      {lang === 'ur' ? 'ابھی کوئی نتیجہ درج نہیں ہوا۔' : 'No results have been recorded yet.'}
+                    </p>
+                  )}
                   {myResults.map((r) => (
                     <div key={r.id} className="row-item">
                       <div>
                         <strong>{r.subject}</strong>
-                        <small>{r.term}</small>
+                        <small>{termLabel(r.term, lang)}</small>
                       </div>
                       <Badge tone="green">
-                        <span className="num">{r.marks}/100 ({r.grade})</span>
+                        <span className="num">{r.marks}/{r.total} ({r.grade})</span>
                       </Badge>
                     </div>
                   ))}
@@ -181,10 +243,17 @@ export default function SecondaryStudentClient({ initialProfile, data }) {
           {tab === 'lectures' && (
             <Card>
               <div className="card-head">
-                <h3>{lang === 'ur' ? 'میٹرک لیکچرز اور نوٹس' : 'Recorded Matric Lectures & Study Notes'}</h3>
-                <Link href="/courses/physics" className="btn btn-ghost btn-sm">Open Physics Course</Link>
+                <h3>{lang === 'ur' ? 'سیکنڈری لیکچرز اور نوٹس' : 'Secondary Lessons & Study Notes'}</h3>
+                <Link href="/courses" className="btn btn-ghost btn-sm">
+                  {lang === 'ur' ? 'کورسز دیکھیں' : 'Open Courses'}
+                </Link>
               </div>
               <div className="list-stack">
+                {!myLectures.length && (
+                  <p style={{ color: 'var(--muted)', margin: 0 }}>
+                    {lang === 'ur' ? 'ابھی کوئی لیکچر شائع نہیں ہوا۔' : 'No recorded lessons have been published yet.'}
+                  </p>
+                )}
                 {myLectures.map((lec) => (
                   <div key={lec.id} className="row-item">
                     <div>
@@ -196,7 +265,7 @@ export default function SecondaryStudentClient({ initialProfile, data }) {
                       </small>
                     </div>
                     <Button size="sm" onClick={() => setActiveLecture(lec)}>
-                      <Icon name="play" size={14} /> Open Lesson
+                      <Icon name="book" size={14} /> {lang === 'ur' ? 'تفصیل دیکھیں' : 'View Lesson'}
                     </Button>
                   </div>
                 ))}
@@ -210,6 +279,11 @@ export default function SecondaryStudentClient({ initialProfile, data }) {
                 {lang === 'ur' ? 'لیب اور تحریری اسائنمنٹس' : 'Assignments & Lab Reports'}
               </h3>
               <div className="list-stack">
+                {!myHomework.length && (
+                  <p style={{ color: 'var(--muted)', margin: 0 }}>
+                    {lang === 'ur' ? 'ابھی کوئی اسائنمنٹ تفویض نہیں ہوا۔' : 'No assignments have been assigned yet.'}
+                  </p>
+                )}
                 {myHomework.map((hw) => {
                   const done = hw.status === 'Submitted';
                   return (
@@ -218,23 +292,27 @@ export default function SecondaryStudentClient({ initialProfile, data }) {
                         <strong>
                           {hw.subject}: {tr(hw.title)}
                         </strong>
-                        <small>Due: {hw.due}</small>
+                        <small>{lang === 'ur' ? 'آخری تاریخ' : 'Due'}: {formatDate(hw.dueDate || hw.due, lang)}</small>
                       </div>
                       <div className="actions-row">
-                        <Badge tone={done ? 'green' : 'amber'}>{hw.status}</Badge>
+                        <Badge tone={done ? 'green' : 'amber'}>{statusLabel(hw.status, lang)}</Badge>
                         <Button
                           size="sm"
                           variant={done ? 'ghost' : 'primary'}
                           onClick={async () => {
                             try {
                               await toggleHomeworkStatus(hw.id);
-                              showToast(!done ? 'Lab assignment submitted!' : 'Reverted to Pending');
+                              showToast(
+                                !done
+                                  ? (lang === 'ur' ? 'اسائنمنٹ جمع کر دی گئی' : 'Assignment submitted')
+                                  : (lang === 'ur' ? 'واپس زیرِ التوا کر دیا گیا' : 'Marked back as Pending')
+                              );
                             } catch {
-                              showToast('Could not update homework');
+                              showToast(lang === 'ur' ? 'اسائنمنٹ اپ ڈیٹ نہیں ہو سکی' : 'Could not update homework');
                             }
                           }}
                         >
-                          {done ? 'Submitted' : 'Upload & Submit'}
+                          {done ? (lang === 'ur' ? 'جمع شدہ' : 'Submitted') : (lang === 'ur' ? 'اپلوڈ اور جمع کرائیں' : 'Upload & Submit')}
                         </Button>
                       </div>
                     </div>
@@ -247,24 +325,32 @@ export default function SecondaryStudentClient({ initialProfile, data }) {
           {tab === 'exams' && (
             <Card>
               <div className="card-head">
-                <h3>{lang === 'ur' ? 'میٹرک امتحانی ڈیٹ شیٹ 2026' : 'Final Term Date Sheet (Dec 2026)'}</h3>
-                <Link href="/quiz" className="btn btn-sm">Board Prep Quiz</Link>
+                <h3>{lang === 'ur' ? 'امتحانی اطلاعات' : 'Exam Notices'}</h3>
+                <Link href="/quiz" className="btn btn-sm">{lang === 'ur' ? 'کوئز کھیلیں' : 'Take a Quiz'}</Link>
               </div>
-              <Table
-                keyField="date"
-                columns={[
-                  { key: 'date', label: 'Date' },
-                  { key: 'day', label: 'Day', render: (r) => tr(r.day) },
-                  { key: 'subject', label: 'Paper', render: (r) => tr(r.subject) },
-                  { key: 'time', label: 'Time' },
-                  { key: 'room', label: 'Hall' },
-                ]}
-                rows={EXAM_SCHEDULE_SECONDARY}
-              />
+              <div className="list-stack">
+                {!notices.length && (
+                  <p style={{ color: 'var(--muted)', margin: 0 }}>
+                    {lang === 'ur'
+                      ? 'ابھی کوئی امتحانی ڈیٹ شیٹ یا اطلاعات شائع نہیں ہوئیں۔'
+                      : 'No exam datesheet or notices have been published yet.'}
+                  </p>
+                )}
+                {notices.map((n) => (
+                  <div key={n.id} className="row-item">
+                    <div>
+                      <strong>{tr(n.title)}</strong>
+                      <small>{tr(n.body)}</small>
+                    </div>
+                    <div style={{ textAlign: 'end' }}>
+                      <Badge tone="purple">{tr(n.categoryLabel)}</Badge>
+                      <small style={{ display: 'block', marginTop: 4 }}>{formatDate(n.publishedAt || n.date, lang)}</small>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </Card>
           )}
-        </div>
-      </div>
 
       <Modal
         open={Boolean(activeLecture)}
@@ -273,26 +359,31 @@ export default function SecondaryStudentClient({ initialProfile, data }) {
       >
         {activeLecture && (
           <div>
-            <div
-              style={{
-                background: 'linear-gradient(135deg, #1e1b4b, #312e81)',
-                color: '#fff',
-                borderRadius: 16,
-                padding: '36px 20px',
-                textAlign: 'center',
-                marginBottom: 14,
-              }}
-            >
-              <Icon name="video" size={38} />
-              <p style={{ color: '#e0e7ff', marginTop: 8, fontWeight: 600 }}>
-                {activeLecture.subject} — {activeLecture.duration}
-              </p>
-              <small style={{ color: '#c4b5fd' }}>{activeLecture.teacher}</small>
+            <div className="receipt-box" style={{ marginBottom: 14 }}>
+              <div className="receipt-row">
+                <span>{lang === 'ur' ? 'مضمون' : 'Subject'}</span>
+                <strong>{activeLecture.subject}</strong>
+              </div>
+              <div className="receipt-row">
+                <span>{lang === 'ur' ? 'دورانیہ' : 'Duration'}</span>
+                <strong>{lang === 'ur' ? String(activeLecture.duration).replace('min', 'منٹ') : activeLecture.duration}</strong>
+              </div>
+              <div className="receipt-row">
+                <span>{lang === 'ur' ? 'اساتذہ' : 'Faculty'}</span>
+                <strong>{activeLecture.teacher}</strong>
+              </div>
             </div>
-            <p>Board-focused derivations, worked numericals, and revision summary included.</p>
+            <p style={{ color: 'var(--muted)' }}>
+              {lang === 'ur'
+                ? 'اس وقت اس سبق کے ساتھ کوئی ویڈیو فائل منسلک نہیں ہے۔ دستیاب مواد اپنے کورس صفحے پر دیکھیں۔'
+                : 'No video file is attached to this lesson yet. Check the course page for available study material.'}
+            </p>
+            <Link href="/courses" className="btn btn-sm" style={{ marginTop: 10 }}>
+              {lang === 'ur' ? 'کورسز دیکھیں' : 'Open Courses'}
+            </Link>
           </div>
         )}
       </Modal>
-    </div>
+    </DashboardLayout>
   );
 }

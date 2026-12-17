@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useApp } from '../../../components/AppProvider';
 import Icon from '../../../components/Icons';
 import { ProgramKid, SubjectArtwork } from '../../../components/Illustrations';
-import StudentSidebar from '../../../components/StudentSidebar';
+import DashboardLayout from '../../../components/DashboardLayout';
 import NoticesCard from '../../../components/NoticesCard';
 import { Badge, Button, Card, Modal, Table, Tabs } from '../../../components/ui';
 import { useProfile } from '../../../lib/useProfile';
+import { formatDate, statusLabel, termLabel } from '@/lib/format';
 
 const SUBJECT_TILES = [
   { slug: 'mathematics', en: 'Mathematics', ur: 'ریاضی' },
@@ -42,17 +43,23 @@ export default function MiddleStudentClient({ initialProfile, data }) {
   const [tab, setTab] = useState('overview');
   const [activeLecture, setActiveLecture] = useState(null);
 
-  const displayName = profile?.full_name || (lang === 'ur' ? 'سارہ خان' : 'Sara Khan');
+  const displayName = profile?.full_name || (lang === 'ur' ? 'طالب علم' : 'Student');
   const displayClass = profile?.class_name
     ? `${profile.class_name} (${lang === 'ur' ? 'مڈل 5–8' : 'Class 5 – 8'})`
-    : lang === 'ur'
-    ? 'جماعت 7-A (مڈل 5–8)'
-    : 'Class 7-A (Class 5 – 8)';
+    : (lang === 'ur' ? 'مڈل سیکشن (جماعت 5–8)' : 'Middle (Class 5–8)');
   const firstName = displayName.split(' ')[0];
 
   const myHomework = homework.filter((h) => h.section === 'Middle');
   const myLectures = lectures.filter((l) => l.level === 'Middle' || l.level === 'Primary');
   const myResults = results.filter((r) => r.section === 'Middle');
+  const notices = data?.notices || EMPTY;
+  const stars = Number(data?.stars) || 0;
+  const overall = myResults.length
+    ? Math.round(
+        myResults.reduce((sum, r) => sum + (Number(r.marks) / Number(r.total || 100)) * 100, 0) /
+          myResults.length
+      )
+    : null;
 
   const TABS = [
     { id: 'overview', label: lang === 'ur' ? 'جائزہ' : 'Overview', icon: 'home' },
@@ -63,26 +70,20 @@ export default function MiddleStudentClient({ initialProfile, data }) {
   ];
 
   return (
-    <div className="container page">
-      <div className="dash">
-        <StudentSidebar
-          name={displayName}
-          cls={displayClass}
-          dashboardHref="/student/middle"
-        />
-
-        <div className="dash-main">
+    <DashboardLayout profile={profile} who={displayName}>
           <div className="dash-hero">
             <h1>
               {lang === 'ur' ? `خوش آمدید، ${firstName}!` : `Welcome Back, ${firstName}!`}
             </h1>
             <p>{lang === 'ur' ? 'آئیے آج کا دن کارآمد بنائیں۔' : "Let's make today productive."}</p>
             <div className="hero-mini">
-              <small>{lang === 'ur' ? 'آپ کی تعلیمی پیش رفت' : 'Your Learning Progress'}</small>
-              <b className="num">78%</b>
-              <div className="progress" role="progressbar" aria-valuenow={78} aria-valuemin={0} aria-valuemax={100} aria-label="Learning progress">
-                <i style={{ width: '78%' }} />
-              </div>
+              <small>{lang === 'ur' ? 'درج شدہ نتائج کا اوسط' : 'Average of recorded results'}</small>
+              <b className="num">{overall == null ? '—' : `${overall}%`}</b>
+              {overall != null && (
+                <div className="progress" role="progressbar" aria-valuenow={overall} aria-valuemin={0} aria-valuemax={100} aria-label={lang === 'ur' ? 'درج شدہ نتائج کا اوسط' : 'Average of recorded results'}>
+                  <i style={{ width: `${overall}%` }} />
+                </div>
+              )}
             </div>
             <ProgramKid section="middle" />
           </div>
@@ -96,7 +97,7 @@ export default function MiddleStudentClient({ initialProfile, data }) {
             ))}
           </div>
 
-          <Tabs tabs={TABS} active={tab} onChange={setTab} ariaLabel="Middle student sections" />
+          <Tabs tabs={TABS} active={tab} onChange={setTab} ariaLabel={lang === 'ur' ? 'مڈل طالب علم کے حصے' : 'Middle student sections'} />
 
           {tab === 'overview' && (
             <div className="split-2">
@@ -108,15 +109,20 @@ export default function MiddleStudentClient({ initialProfile, data }) {
                   </Button>
                 </div>
                 <div className="list-stack">
+                  {!myHomework.length && (
+                    <p style={{ color: 'var(--muted)', margin: 0 }}>
+                      {lang === 'ur' ? 'ابھی کوئی ہوم ورک تفویض نہیں ہوا۔' : 'No homework has been assigned yet.'}
+                    </p>
+                  )}
                   {myHomework.map((hw) => (
                     <div key={hw.id} className="row-item">
                       <div>
                         <strong>
                           {hw.subject}: {tr(hw.title)}
                         </strong>
-                        <small>Due: {hw.due}</small>
+                        <small>{lang === 'ur' ? 'آخری تاریخ' : 'Due'}: {formatDate(hw.dueDate || hw.due, lang)}</small>
                       </div>
-                      <Badge tone={hw.status === 'Submitted' ? 'green' : 'amber'}>{hw.status}</Badge>
+                      <Badge tone={hw.status === 'Submitted' ? 'green' : 'amber'}>{statusLabel(hw.status, lang)}</Badge>
                     </div>
                   ))}
                 </div>
@@ -124,13 +130,13 @@ export default function MiddleStudentClient({ initialProfile, data }) {
 
               <div className="list-stack">
                 <Card className="streak-card">
-                  <span className="streak-flame"><Icon name="flame" size={30} /></span>
+                  <span className="streak-flame"><Icon name="star" size={30} /></span>
                   <div>
-                    <small>{lang === 'ur' ? 'آپ کا تسلسل' : 'Your Streak'}</small>
-                    <b className="num">{lang === 'ur' ? '15 دن' : '15 Days'}</b>
+                    <small>{lang === 'ur' ? 'حاصل کردہ ستارے' : 'Stars Earned'}</small>
+                    <b className="num">{stars}</b>
                   </div>
                 </Card>
-                <NoticesCard />
+                <NoticesCard notices={notices} />
               </div>
             </div>
           )}
@@ -141,6 +147,11 @@ export default function MiddleStudentClient({ initialProfile, data }) {
                 {lang === 'ur' ? 'ہوم ورک اور اسائنمنٹس' : 'Middle Section Homework'}
               </h3>
               <div className="list-stack">
+                {!myHomework.length && (
+                  <p style={{ color: 'var(--muted)', margin: 0 }}>
+                    {lang === 'ur' ? 'ابھی کوئی ہوم ورک تفویض نہیں ہوا۔' : 'No homework has been assigned yet.'}
+                  </p>
+                )}
                 {myHomework.map((hw) => {
                   const done = hw.status === 'Submitted';
                   return (
@@ -150,24 +161,26 @@ export default function MiddleStudentClient({ initialProfile, data }) {
                           {hw.subject} — {tr(hw.title)}
                         </strong>
                         <small>
-                          {hw.className} • Due {hw.due}
+                          {hw.className} • {lang === 'ur' ? 'آخری تاریخ' : 'Due'} {formatDate(hw.dueDate || hw.due, lang)}
                         </small>
                       </div>
                       <div className="actions-row">
-                        <Badge tone={done ? 'green' : 'amber'}>{hw.status}</Badge>
+                        <Badge tone={done ? 'green' : 'amber'}>{statusLabel(hw.status, lang)}</Badge>
                         <Button
                           size="sm"
                           variant={done ? 'ghost' : 'primary'}
                           onClick={async () => {
                             try {
                               await toggleHomeworkStatus(hw.id);
-                              showToast(!done ? 'Homework submitted!' : 'Marked back to Pending');
+                              showToast(!done
+                                ? (lang === 'ur' ? 'ہوم ورک جمع ہو گیا!' : 'Homework submitted!')
+                                : (lang === 'ur' ? 'دوبارہ واجب الادا نشان زد ہو گیا' : 'Marked back to Pending'));
                             } catch {
-                              showToast('Could not update homework');
+                              showToast(lang === 'ur' ? 'ہوم ورک اپ ڈیٹ نہیں ہو سکا' : 'Could not update homework');
                             }
                           }}
                         >
-                          {done ? 'Undo Submit' : 'Submit Work'}
+                          {done ? (lang === 'ur' ? 'واپس لیں' : 'Undo Submit') : (lang === 'ur' ? 'کام جمع کرائیں' : 'Submit Work')}
                         </Button>
                       </div>
                     </div>
@@ -183,6 +196,11 @@ export default function MiddleStudentClient({ initialProfile, data }) {
                 {lang === 'ur' ? 'ریکارڈڈ ویڈیو لیکچرز' : 'Recorded Video Lectures'}
               </h3>
               <div className="list-stack">
+                {!myLectures.length && (
+                  <p style={{ color: 'var(--muted)', margin: 0 }}>
+                    {lang === 'ur' ? 'ابھی کوئی لیکچر شائع نہیں ہوا۔' : 'No recorded lessons have been published yet.'}
+                  </p>
+                )}
                 {myLectures.map((lec) => (
                   <div key={lec.id} className="row-item">
                     <div>
@@ -194,7 +212,7 @@ export default function MiddleStudentClient({ initialProfile, data }) {
                       </small>
                     </div>
                     <Button size="sm" onClick={() => setActiveLecture(lec)}>
-                      <Icon name="play" size={14} /> {lang === 'ur' ? 'چلائیں' : 'Watch Lecture'}
+                      <Icon name="book" size={14} /> {lang === 'ur' ? 'تفصیل دیکھیں' : 'View Lesson'}
                     </Button>
                   </div>
                 ))}
@@ -212,10 +230,10 @@ export default function MiddleStudentClient({ initialProfile, data }) {
               </div>
               <Table
                 columns={[
-                  { key: 'subject', label: 'Subject' },
-                  { key: 'term', label: 'Term' },
-                  { key: 'marks', label: 'Marks', numeric: true, render: (r) => <strong className="num">{r.marks}/{r.total}</strong> },
-                  { key: 'grade', label: 'Grade', render: (r) => <Badge tone="purple">{r.grade}</Badge> },
+                  { key: 'subject', label: lang === 'ur' ? 'مضمون' : 'Subject' },
+                  { key: 'term', label: lang === 'ur' ? 'ٹرم' : 'Term', render: (r) => termLabel(r.term, lang) },
+                  { key: 'marks', label: lang === 'ur' ? 'نمبر' : 'Marks', numeric: true, render: (r) => <strong className="num">{r.marks}/{r.total}</strong> },
+                  { key: 'grade', label: lang === 'ur' ? 'گریڈ' : 'Grade', render: (r) => <Badge tone="purple">{r.grade}</Badge> },
                 ]}
                 rows={myResults}
               />
@@ -225,23 +243,27 @@ export default function MiddleStudentClient({ initialProfile, data }) {
           {tab === 'activities' && (
             <div className="grid grid-2">
               <Card>
-                <h3>STEM & Coding Club (Class 5–8)</h3>
-                <p style={{ margin: '8px 0 14px' }}>
-                  Build mini HTML projects and science fair models every Friday at 1:30 PM.
+                <h3>{lang === 'ur' ? 'اعلانات اور سرگرمیاں' : 'Notices & Activities'}</h3>
+                <p style={{ margin: '8px 0 14px', color: 'var(--muted)' }}>
+                  {lang === 'ur'
+                    ? 'کلب اور سرگرمیوں کے اعلانات شائع ہونے پر اطلاعات میں دکھائیں گے۔'
+                    : 'Club and activity announcements appear in Notices when the school publishes them.'}
                 </p>
-                <Link href="/gallery" className="btn btn-ghost btn-sm">View Robotics Gallery</Link>
+                <Link href="/notices" className="btn btn-ghost btn-sm">
+                  {lang === 'ur' ? 'اعلانات دیکھیں' : 'View Notices'}
+                </Link>
               </Card>
               <Card>
-                <h3>Weekly Online Olympiad</h3>
-                <p style={{ margin: '8px 0 14px' }}>
-                  Practice Middle-level STEM quizzes and climb the Class 7 leaderboard.
+                <h3>{lang === 'ur' ? 'آن لائن کوئز' : 'Online Quizzes'}</h3>
+                <p style={{ margin: '8px 0 14px', color: 'var(--muted)' }}>
+                  {lang === 'ur'
+                    ? 'اپنی جماعت کے کوئز کا انتخاب کریں اور فوری نتیجہ دیکھیں۔'
+                    : 'Choose a quiz for your section and see your score immediately.'}
                 </p>
-                <Link href="/quiz" className="btn btn-sm">Take Middle Quiz</Link>
+                <Link href="/quiz" className="btn btn-sm">{lang === 'ur' ? 'کوئز کھیلیں' : 'Take a Quiz'}</Link>
               </Card>
             </div>
           )}
-        </div>
-      </div>
 
       <Modal
         open={Boolean(activeLecture)}
@@ -250,30 +272,31 @@ export default function MiddleStudentClient({ initialProfile, data }) {
       >
         {activeLecture && (
           <div>
-            <div
-              style={{
-                background: 'linear-gradient(135deg, #1e1b4b, #4338ca)',
-                color: '#fff',
-                borderRadius: 16,
-                padding: '36px 20px',
-                textAlign: 'center',
-                marginBottom: 14,
-              }}
-            >
-              <Icon name="video" size={38} />
-              <p style={{ color: '#e0e7ff', marginTop: 8, fontWeight: 600 }}>
-                {activeLecture.subject} — {activeLecture.duration}
-              </p>
-              <small style={{ color: '#c4b5fd' }}>{activeLecture.teacher}</small>
+            <div className="receipt-box" style={{ marginBottom: 14 }}>
+              <div className="receipt-row">
+                <span>{lang === 'ur' ? 'مضمون' : 'Subject'}</span>
+                <strong>{activeLecture.subject}</strong>
+              </div>
+              <div className="receipt-row">
+                <span>{lang === 'ur' ? 'دورانیہ' : 'Duration'}</span>
+                <strong>{activeLecture.duration}</strong>
+              </div>
+              <div className="receipt-row">
+                <span>{lang === 'ur' ? 'اساتذہ' : 'Faculty'}</span>
+                <strong>{activeLecture.teacher}</strong>
+              </div>
             </div>
             <p>
               {lang === 'ur'
-                ? 'لیکچر نوٹس اور اہم نکات نیچے دستیاب ہیں۔ مشق مکمل کرنے کے لیے کوئز آزمائیں۔'
-                : 'Watch key concept walkthroughs and practice questions aligned to your Class 5–8 syllabus.'}
+                ? 'اس وقت اس سبق کے ساتھ کوئی ویڈیو فائل منسلک نہیں ہے۔ دستیاب مواد اپنے کورس صفحے پر دیکھیں۔'
+                : 'No video file is attached to this lesson yet. Check the course page for available study material.'}
             </p>
+            <Link href="/courses" className="btn btn-sm" style={{ marginTop: 10 }}>
+              {lang === 'ur' ? 'کورسز دیکھیں' : 'Open Courses'}
+            </Link>
           </div>
         )}
       </Modal>
-    </div>
+    </DashboardLayout>
   );
 }

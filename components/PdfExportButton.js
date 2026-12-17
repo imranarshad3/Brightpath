@@ -4,6 +4,7 @@ import { jsPDF } from 'jspdf';
 import { useApp } from './AppProvider';
 import { Button } from './ui';
 import Icon from './Icons';
+import { formatDate } from '@/lib/format';
 
 export default function PdfExportButton({ title = 'Report', filename, data = [], columns = [] }) {
   const { lang } = useApp();
@@ -25,7 +26,7 @@ export default function PdfExportButton({ title = 'Report', filename, data = [],
       doc.setFontSize(16);
       doc.text(String(title || 'BrightPath Report'), margin, 18);
       doc.setFontSize(10);
-      doc.text(`Generated on: ${new Date().toLocaleDateString()}`, margin, 26);
+      doc.text(`${lang === 'ur' ? 'تاریخِ اجرا' : 'Generated on'}: ${formatDate(new Date(), lang)}`, margin, 26);
 
       let y = 44;
       doc.setFillColor(240, 238, 252);
@@ -64,7 +65,7 @@ export default function PdfExportButton({ title = 'Report', filename, data = [],
       disabled={generating}
     >
       {generating && <span className="spinner" aria-hidden="true" />}
-      <Icon name="download" size={14} style={{ marginRight: 6 }} />
+      <Icon name="download" size={14} style={{ marginInlineEnd: 6 }} />
       {lang === 'ur' ? 'پی ڈی ایف ڈاؤن لوڈ کریں' : 'Download PDF'}
     </Button>
   );

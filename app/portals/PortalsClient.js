@@ -45,10 +45,10 @@ const GROUPS = [
         tone: 'green',
         title: { en: 'Accounts', ur: 'اکاؤنٹس' },
         desc: {
-          en: 'Fee collection, defaulters, digital receipts and monthly revenue.',
-          ur: 'فیس وصولی، نادہندگان، ڈیجیٹل رسیدیں اور ماہانہ آمدنی۔',
+          en: 'Fee collection, defaulters, the fee ledger and monthly totals.',
+          ur: 'فیس وصولی، نادہندگان، فیس لیجر اور ماہانہ خلاصہ۔',
         },
-        tags: { en: ['Challans', 'Receipts', 'Ledger'], ur: ['چالان', 'رسیدیں', 'لیجر'] },
+        tags: { en: ['Challans', 'Ledger', 'Totals'], ur: ['چالان', 'لیجر', 'خلاصہ'] },
       },
     ],
   },

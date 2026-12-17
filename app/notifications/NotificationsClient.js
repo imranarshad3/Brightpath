@@ -5,39 +5,6 @@ import Icon from '../../components/Icons';
 import { Panel, PortalHero, StatTile } from '../../components/Portal';
 import { Badge, Button, FilterChips } from '../../components/ui';
 
-const DEMO_NOTIFICATIONS = [
-  {
-    id: 'n1',
-    type: 'exam',
-    title: 'Annual Exam 2026 schedule published',
-    title_ur: 'سالانہ امتحانات 2026 کی ڈیٹ شیٹ جاری ہو گئی',
-    body: 'Download the complete date sheet for Play Group to Class 10 from the notices board.',
-    body_ur: 'پلے گروپ سے جماعت 10 تک مکمل ڈیٹ شیٹ اعلانات بورڈ سے حاصل کریں۔',
-    read: false,
-    created_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
-  },
-  {
-    id: 'n2',
-    type: 'homework',
-    title: 'Class 4-A attendance marked (96%)',
-    title_ur: 'جماعت 4-A کی حاضری مکمل ہو گئی (96%)',
-    body: 'Daily register submitted by Ms. Hina Tariq.',
-    body_ur: 'روزانہ رجسٹر محترمہ حنا طارق نے جمع کر دیا۔',
-    read: false,
-    created_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: 'n3',
-    type: 'fee',
-    title: 'Fee receipt INV-2026-01 verified',
-    title_ur: 'فیس رسید INV-2026-01 کی تصدیق ہو گئی',
-    body: 'Your December payment has been recorded by the accounts office.',
-    body_ur: 'آپ کی دسمبر کی ادائیگی اکاؤنٹس آفس میں درج ہو گئی ہے۔',
-    read: true,
-    created_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
-  },
-];
-
 const TYPE_TONE = {
   homework: 'blue',
   fee: 'amber',
@@ -62,6 +29,24 @@ const TYPE_ICON = {
   system: 'bell',
 };
 
+const TYPE_LABELS_UR = {
+  homework: 'ہوم ورک',
+  fee: 'فیس',
+  exam: 'امتحان',
+  message: 'پیغام',
+  system: 'سسٹم',
+  info: 'اطلاع',
+  success: 'کامیابی',
+  warning: 'انتباہ',
+  error: 'خرابی',
+};
+
+function typeLabel(type, ur) {
+  const key = type || 'info';
+  if (ur) return TYPE_LABELS_UR[key] || 'اطلاع';
+  return key.charAt(0).toUpperCase() + key.slice(1);
+}
+
 function timeAgo(iso, lang) {
   if (!iso) return '';
   const diff = Date.now() - new Date(iso).getTime();
@@ -77,22 +62,29 @@ function timeAgo(iso, lang) {
 export default function NotificationsClient() {
   const { lang, showToast } = useApp();
   const ur = lang === 'ur';
-  const [items, setItems] = useState(DEMO_NOTIFICATIONS);
+  const [items, setItems] = useState([]);
   const [filter, setFilter] = useState('all');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const res = await fetch('/api/notifications', { cache: 'no-store' });
-        if (!res.ok) return;
+        if (!res.ok) throw new Error('load failed');
         const data = await res.json();
-        if (!cancelled && Array.isArray(data.notifications) && data.notifications.length > 0) {
-          setItems(data.notifications);
+        if (!cancelled) {
+          setItems(Array.isArray(data.notifications) ? data.notifications : []);
+          setLoadError(false);
         }
       } catch {
-        // Signed out or offline: keep the demo inbox.
+        if (!cancelled) {
+          setItems([]);
+          setLoadError(true);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
@@ -115,29 +107,40 @@ export default function NotificationsClient() {
 
   const markAll = async () => {
     setLoading(true);
-    setItems((prev) => prev.map((n) => ({ ...n, read: true })));
-    await fetch('/api/notifications', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ all: true }),
-    }).catch(() => {});
-    setLoading(false);
-    showToast(ur ? 'تمام اطلاعات پڑھی ہوئی نشان زد ہو گئیں' : 'All notifications marked as read');
+    try {
+      const res = await fetch('/api/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ all: true }),
+      });
+      if (!res.ok) throw new Error('update failed');
+      setItems((prev) => prev.map((n) => ({ ...n, read: true })));
+      showToast(ur ? 'تمام اطلاعات پڑھی ہوئی نشان زد ہو گئیں' : 'All notifications marked as read');
+    } catch {
+      showToast(ur ? 'اطلاعات اپ ڈیٹ نہیں ہو سکیں' : 'Notifications could not be updated');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const markOne = async (id) => {
-    setItems((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
-    await fetch('/api/notifications', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: [id] }),
-    }).catch(() => {});
+    try {
+      const res = await fetch('/api/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [id] }),
+      });
+      if (!res.ok) throw new Error('update failed');
+      setItems((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    } catch {
+      showToast(ur ? 'اطلاع کو پڑھا ہوا نشان زد نہیں کیا جا سکا' : 'Notification could not be marked as read');
+    }
   };
 
   return (
     <div className="container page">
       <PortalHero
-        eyebrow={ur ? 'ان باکس · سیشن 2026' : 'Inbox · Session 2026'}
+        eyebrow={ur ? 'ان باکس' : 'Inbox'}
         title={ur ? 'اطلاعات' : 'Notifications'}
         subtitle={
           ur
@@ -158,7 +161,7 @@ export default function NotificationsClient() {
       />
 
       <div className="portal-stats">
-        <StatTile icon="bell" label={ur ? 'کل اطلاعات' : 'Total'} value={items.length} note={ur ? 'اس سیشن میں' : 'this session'} />
+        <StatTile icon="bell" label={ur ? 'کل اطلاعات' : 'Total'} value={items.length} note={ur ? 'کل اطلاعات' : 'all notifications'} />
         <StatTile tone="rose" icon="mail" label={ur ? 'نہ پڑھی گئی' : 'Unread'} value={unreadCount} note={ur ? 'توجہ درکار' : 'needs attention'} />
         <StatTile tone="green" icon="checkCircle" label={ur ? 'پڑھی گئی' : 'Read'} value={readCount} note={ur ? 'مکمل' : 'all caught up'} />
       </div>
@@ -175,15 +178,27 @@ export default function NotificationsClient() {
             ]}
             active={filter}
             onSelect={setFilter}
-            ariaLabel="Filter notifications"
+            ariaLabel={ur ? 'اطلاعات فلٹر کریں' : 'Filter notifications'}
           />
         }
       >
-        {filtered.length === 0 ? (
+        {loading ? (
+          <div className="portal-soft" style={{ textAlign: 'center', padding: '34px 20px' }}>
+            <p style={{ margin: 0, color: 'var(--muted)' }}>{ur ? 'اطلاعات لوڈ ہو رہی ہیں…' : 'Loading notifications…'}</p>
+          </div>
+        ) : loadError ? (
+          <div className="portal-soft" role="alert" style={{ textAlign: 'center', padding: '34px 20px' }}>
+            <p style={{ margin: 0, color: 'var(--muted)' }}>
+              {ur ? 'اطلاعات لوڈ نہیں ہو سکیں۔ صفحہ ری فریش کریں۔' : 'Notifications could not be loaded. Please refresh the page.'}
+            </p>
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="portal-soft" style={{ textAlign: 'center', padding: '34px 20px' }}>
             <Icon name="checkCircle" size={26} />
             <p style={{ margin: '8px 0 0', color: 'var(--muted)' }}>
-              {ur ? 'کوئی اطلاع موجود نہیں' : 'Nothing here right now.'}
+              {filter !== 'all' && items.length > 0
+                ? (ur ? 'اس فلٹر کے مطابق کوئی اطلاع نہیں' : 'No notifications match this filter.')
+                : (ur ? 'ابھی کوئی اطلاع نہیں آئی' : 'You have no notifications yet.')}
             </p>
           </div>
         ) : (
@@ -204,7 +219,7 @@ export default function NotificationsClient() {
                     )}
                     <span className="pr-meta">
                       <Badge tone={tone} size="sm">
-                        {(n.type || 'info').charAt(0).toUpperCase() + (n.type || 'info').slice(1)}
+                        {typeLabel(n.type, ur)}
                       </Badge>
                       <span>{timeAgo(n.created_at, lang)}</span>
                     </span>

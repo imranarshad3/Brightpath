@@ -7,15 +7,18 @@ import { Badge, Button, Card, Tabs } from '../../components/ui';
 import QuizResultsDashboard from '../../components/QuizResultsDashboard';
 import { QUIZ_BANK } from '@/lib/schoolData';
 
-export default function QuizClient() {
+export default function QuizClient({ allowedSection = null }) {
   const { lang, tr, showToast } = useApp();
-  const [section, setSection] = useState('Primary');
+  const [section, setSection] = useState(
+    allowedSection && QUIZ_BANK[allowedSection] ? allowedSection : 'Primary'
+  );
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState(null);
   const [score, setScore] = useState(0);
   const [answers, setAnswers] = useState([]);
   const [done, setDone] = useState(false);
   const [sec, setSec] = useState(15 * 60);
+  const [saveState, setSaveState] = useState('idle');
 
   const bank = QUIZ_BANK[section] || QUIZ_BANK.Primary;
   const questions = bank.questions;
@@ -27,34 +30,51 @@ export default function QuizClient() {
   }, [done]);
 
   const switchSection = (nextSection) => {
+    if (allowedSection && nextSection !== allowedSection) return;
     setSection(nextSection);
     setIdx(0);
     setPicked(null);
     setScore(0);
     setAnswers([]);
     setDone(false);
+    setSaveState('idle');
     setSec(15 * 60);
   };
 
   const mm = String(Math.floor(sec / 60)).padStart(2, '0');
   const ss = String(sec % 60).padStart(2, '0');
 
-  const persistAttempt = (finalScore, finalAnswers, remainingSec) => {
+  const persistAttempt = async (finalScore, finalAnswers, remainingSec) => {
     const pctScore = Math.round((finalScore / questions.length) * 100);
-    fetch('/api/quiz/attempts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        section,
-        score: pctScore,
-        totalQuestions: questions.length,
-        correct: finalScore,
-        timeTaken: Math.max(0, 15 * 60 - remainingSec),
-        answers: finalAnswers.map((a) => a.picked),
-      }),
-    }).catch(() => {
-      // Demo mode or offline: skip server persistence.
-    });
+    setSaveState('saving');
+    try {
+      const res = await fetch('/api/quiz/attempts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          section,
+          score: pctScore,
+          totalQuestions: questions.length,
+          correct: finalScore,
+          timeTaken: Math.max(0, 15 * 60 - remainingSec),
+          answers: finalAnswers.map((a) => a.picked),
+        }),
+      });
+      if (!res.ok) throw new Error('save failed');
+      setSaveState('saved');
+      showToast(
+        lang === 'ur'
+          ? 'کوئز کا نتیجہ آپ کے اکاؤنٹ میں محفوظ ہو گیا'
+          : 'Quiz attempt saved to your account'
+      );
+    } catch {
+      setSaveState('error');
+      showToast(
+        lang === 'ur'
+          ? 'کوئز مکمل ہوا، لیکن نتیجہ اکاؤنٹ میں محفوظ نہیں ہو سکا'
+          : 'Quiz finished, but this attempt could not be saved to your account'
+      );
+    }
   };
 
   const next = () => {
@@ -74,7 +94,7 @@ export default function QuizClient() {
       showToast(
         lang === 'ur'
           ? `کوئز مکمل! اسکور: ${nextScore}/${questions.length}`
-          : `Quiz submitted! Score: ${nextScore}/${questions.length}`
+          : `Quiz complete! Score: ${nextScore}/${questions.length}`
       );
     }
   };
@@ -84,7 +104,7 @@ export default function QuizClient() {
   // Honour ?section=Primary|Middle|Secondary links (e.g. from a course page).
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('section');
-    if (requested && QUIZ_BANK[requested]) {
+    if (requested && QUIZ_BANK[requested] && (!allowedSection || requested === allowedSection)) {
       switchSection(requested);
     }
     // Runs once on mount; switchSection is intentionally not a dependency.
@@ -104,11 +124,14 @@ export default function QuizClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sec, done]);
 
-  const SECTION_TABS = [
+  const ALL_SECTION_TABS = [
     { id: 'Primary', label: lang === 'ur' ? 'پرائمری (پلے گروپ–4)' : 'Primary (PG – 4)' },
     { id: 'Middle', label: lang === 'ur' ? 'مڈل (5–8)' : 'Middle (5 – 8)' },
     { id: 'Secondary', label: lang === 'ur' ? 'سیکنڈری (9–10)' : 'Secondary (9 – 10)' },
   ];
+  const SECTION_TABS = allowedSection
+    ? ALL_SECTION_TABS.filter((tab) => tab.id === allowedSection)
+    : ALL_SECTION_TABS;
 
   const q = questions[idx];
   const pct = Math.round((score / questions.length) * 100);
@@ -142,9 +165,14 @@ export default function QuizClient() {
               <h2>{lang === 'ur' ? 'کوئز مکمل ہو گیا!' : 'Quiz Complete!'}</h2>
               <p style={{ marginTop: 6 }}>
                 {lang === 'ur' ? 'آپ کا اسکور: ' : 'Your Score: '}
-                <strong className="num" style={{ color: 'var(--navy)' }}>
+                <strong className="num" style={{ color: 'var(--ink)' }}>
                   {score} / {questions.length} ({pct}%)
                 </strong>
+              </p>
+              <p style={{ marginTop: 6, fontSize: '0.85rem', color: saveState === 'error' ? 'var(--danger)' : 'var(--muted)' }} role="status">
+                {saveState === 'saving' && (lang === 'ur' ? 'نتیجہ محفوظ ہو رہا ہے…' : 'Saving attempt…')}
+                {saveState === 'saved' && (lang === 'ur' ? 'نتیجہ آپ کے اکاؤنٹ میں محفوظ ہو گیا' : 'Saved to your account')}
+                {saveState === 'error' && (lang === 'ur' ? 'نتیجہ اکاؤنٹ میں محفوظ نہیں ہو سکا' : 'Could not save this attempt to your account')}
               </p>
 
               <div className="list-stack" style={{ textAlign: 'start', marginTop: 20 }}>
@@ -221,7 +249,7 @@ export default function QuizClient() {
         </Card>
       </div>
 
-      <div style={{ marginTop: 24 }}>
+      <div className="quiz-results-wrap">
         <QuizResultsDashboard />
       </div>
     </div>

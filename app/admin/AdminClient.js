@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
-import Sidebar from '../../components/Sidebar';
+import DashboardLayout from '../../components/DashboardLayout';
 import AdmissionWorkflow from '../../components/AdmissionWorkflow';
 import StatCard from '../../components/StatCard';
 import {
@@ -23,19 +23,50 @@ import {
   Select,
   Table,
 } from '../../components/ui';
-import { EXAM_SCHEDULE_SECONDARY, ROLE_PERMISSIONS } from '@/lib/schoolData';
+import { ROLE_PERMISSIONS } from '@/lib/schoolData';
 import { useProfile } from '../../lib/useProfile';
+import { formatDate, formatMoney, statusLabel, sectionLabel, sectionShortLabel, formatToday } from '@/lib/format';
 
 const EMPTY = [];
 
-const WEEK_DATA = [
-  { label: 'Mon', primary: 94, secondary: 6 },
-  { label: 'Tue', primary: 96, secondary: 4 },
-  { label: 'Wed', primary: 91, secondary: 9 },
-  { label: 'Thu', primary: 95, secondary: 5 },
-  { label: 'Fri', primary: 93, secondary: 7 },
-  { label: 'Sat', primary: 89, secondary: 11 },
-];
+const PERMISSION_UR = {
+  'Admin / Owner': 'ایڈمن / مالک',
+  Principal: 'پرنسپل',
+  Accountant: 'اکاؤنٹنٹ',
+  Teacher: 'استاد',
+  Student: 'طالب علم',
+  Parent: 'والدین',
+  'Full CRUD': 'مکمل رسائی',
+  'Full Access': 'مکمل رسائی',
+  'View & Override': 'دیکھیں و تبدیلی',
+  'Publish & Edit': 'شائع و ترمیم',
+  'Full System': 'مکمل سسٹم',
+  'Monitor & Review': 'نگرانی و جائزہ',
+  'Reports Only': 'صرف رپورٹس',
+  'Monitor All': 'تمام کی نگرانی',
+  'Approve & Publish': 'منظوری و اشاعت',
+  'Notices & Policy': 'اعلانات و پالیسی',
+  'Fee View Only': 'صرف فیس منظر',
+  'Collect & Receipts': 'وصولی و رسیدیں',
+  'No Access': 'رسائی نہیں',
+  'Fee Structure': 'فیس اسٹرکچر',
+  'Assigned Classes': 'تفویض شدہ جماعتیں',
+  'Mark & Update': 'حاضری و اپ ڈیٹ',
+  'Enter Marks': 'نمبر درج کریں',
+  'Profile Only': 'صرف پروفائل',
+  'Self Profile': 'اپنی پروفائل',
+  'View Challan': 'چالان دیکھیں',
+  'View Self': 'اپنا ریکارڈ',
+  'Take Quizzes / View Results': 'کوئز / نتائج',
+  'Profile & Lang': 'پروفائل و زبان',
+  'Linked Children': 'منسلک بچے',
+  'Pay & Receipts': 'ادائیگی و رسیدیں',
+  'View Children': 'بچوں کا ریکارڈ',
+  'View Children Results': 'بچوں کے نتائج',
+  'Profile & Alerts': 'پروفائل و اطلاعات',
+};
+const localizePermission = (value, lang) => (lang === 'ur' ? PERMISSION_UR[value] || value : value);
+
 
 export default function AdminClient({ initialProfile, data }) {
   const { lang, tr, showToast } = useApp();
@@ -102,9 +133,24 @@ export default function AdminClient({ initialProfile, data }) {
 
   const collectedFees = fees.reduce((sum, f) => sum + f.paidAmount, 0);
   const pendingFees = fees.filter((f) => f.status !== 'Paid');
-  const avgAttendance = students.length
-    ? Math.round(students.reduce((s, st) => s + st.attendancePct, 0) / students.length)
-    : 94;
+  const attendanceStudents = students.filter((st) => st.attendancePct != null);
+  const avgAttendance = attendanceStudents.length
+    ? Math.round(attendanceStudents.reduce((s, st) => s + st.attendancePct, 0) / attendanceStudents.length)
+    : null;
+
+  const sectionAttendance = useMemo(() => {
+    return ['Primary', 'Middle', 'Secondary'].map((section) => {
+      const roster = students.filter((st) => st.section === section);
+      const withRecords = roster.filter((st) => st.attendancePct != null);
+      return {
+        section,
+        count: roster.length,
+        pct: withRecords.length
+          ? Math.round(withRecords.reduce((sum, st) => sum + st.attendancePct, 0) / withRecords.length)
+          : null,
+      };
+    });
+  }, [students]);
 
   const filteredStudents = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -176,7 +222,7 @@ export default function AdminClient({ initialProfile, data }) {
   };
 
   const studentColumns = [
-    { key: 'id', label: 'ID' },
+    { key: 'id', label: lang === 'ur' ? 'آئی ڈی' : 'ID' },
     { key: 'name', label: lang === 'ur' ? 'نام' : 'Student' },
     { key: 'className', label: lang === 'ur' ? 'جماعت' : 'Class' },
     {
@@ -184,17 +230,17 @@ export default function AdminClient({ initialProfile, data }) {
       label: lang === 'ur' ? 'سیکشن' : 'Section',
       render: (r) => (
         <Badge tone={r.section === 'Primary' ? 'purple' : r.section === 'Middle' ? 'blue' : 'green'}>
-          {r.section}
+          {sectionShortLabel(r.section, lang)}
         </Badge>
       ),
     },
-    { key: 'attendancePct', label: lang === 'ur' ? 'حاضری' : 'Attendance', numeric: true, render: (r) => <span className="num">{r.attendancePct}%</span> },
+    { key: 'attendancePct', label: lang === 'ur' ? 'حاضری' : 'Attendance', numeric: true, render: (r) => <span className="num">{r.attendancePct == null ? '—' : `${r.attendancePct}%`}</span> },
     {
       key: 'feeStatus',
       label: lang === 'ur' ? 'فیس' : 'Fee Status',
       render: (r) => (
         <Badge tone={r.feeStatus === 'Paid' ? 'green' : r.feeStatus === 'Overdue' ? 'red' : 'amber'}>
-          {r.feeStatus}
+          {statusLabel(r.feeStatus, lang)}
         </Badge>
       ),
     },
@@ -203,10 +249,10 @@ export default function AdminClient({ initialProfile, data }) {
       label: lang === 'ur' ? 'عمل' : 'Actions',
       render: (r) => (
         <div className="actions-row">
-          <Button variant="ghost" size="sm" onClick={() => openEditStudent(r)} aria-label={`Edit ${r.name}`}>
+          <Button variant="ghost" size="sm" onClick={() => openEditStudent(r)} aria-label={lang === 'ur' ? `${r.name} میں ترمیم کریں` : `Edit ${r.name}`}>
             <Icon name="edit" size={14} />
           </Button>
-          <Button variant="danger" size="sm" onClick={() => setDeleteTarget(r)} aria-label={`Delete ${r.name}`}>
+          <Button variant="danger" size="sm" onClick={() => setDeleteTarget(r)} aria-label={lang === 'ur' ? `${r.name} حذف کریں` : `Delete ${r.name}`}>
             <Icon name="trash" size={14} />
           </Button>
         </div>
@@ -214,17 +260,28 @@ export default function AdminClient({ initialProfile, data }) {
     },
   ];
 
-  return (
-    <div className="container page">
-      <div className="dash">
-        <Sidebar
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          who={profile?.full_name || 'Admin'}
-          role={lang === 'ur' ? 'ایڈمن / مالک' : 'Admin / Owner'}
-        />
+  const NAV_ITEMS = [
+    { key: 'overview', icon: 'home', label: lang === 'ur' ? 'ڈیش بورڈ' : 'Dashboard' },
+    { key: 'students', icon: 'users', label: lang === 'ur' ? 'طلبہ' : 'Students' },
+    { key: 'teachers', icon: 'gradCap', label: lang === 'ur' ? 'اساتذہ' : 'Teachers' },
+    { key: 'parents', icon: 'user', label: lang === 'ur' ? 'والدین' : 'Parents' },
+    { key: 'admissions', icon: 'fileText', label: lang === 'ur' ? 'داخلے' : 'Admissions' },
+    { key: 'fees', icon: 'wallet', externalHref: '/fees', label: lang === 'ur' ? 'فیس' : 'Fees' },
+    { key: 'attendance', icon: 'checkCircle', externalHref: '/teacher/attendance', label: lang === 'ur' ? 'حاضری' : 'Attendance' },
+    { key: 'exams', icon: 'clipboard', externalHref: '/quiz', label: lang === 'ur' ? 'امتحانات' : 'Exams' },
+    { key: 'reports', icon: 'chart', externalHref: '/results', label: lang === 'ur' ? 'رپورٹس' : 'Reports' },
+    { key: 'timetable', icon: 'clock', externalHref: '/timetable', label: lang === 'ur' ? 'ٹائم ٹیبل' : 'Timetable' },
+    { key: 'settings', icon: 'settings', externalHref: '/profile', label: lang === 'ur' ? 'ترتیبات' : 'Settings' },
+  ];
 
-        <div className="dash-main">
+  return (
+    <DashboardLayout
+      items={NAV_ITEMS}
+      activeKey={activeTab}
+      onSelect={setActiveTab}
+      profile={profile}
+      who={profile?.full_name || (lang === 'ur' ? 'ایڈمن' : 'Admin')}
+    >
           <div className="dash-header">
             <div>
               <h1>{lang === 'ur' ? 'خوش آمدید، ایڈمن! 👋' : 'Welcome Back, Admin! 👋'}</h1>
@@ -236,7 +293,7 @@ export default function AdminClient({ initialProfile, data }) {
             </div>
             <div className="actions-row">
               <span className="date-pill num" suppressHydrationWarning>
-                {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
+                {formatToday(lang)}
               </span>
               <Button size="sm" onClick={openAddStudent}>
                 <Icon name="plus" size={16} />
@@ -250,8 +307,8 @@ export default function AdminClient({ initialProfile, data }) {
 
           <div className="stat-row">
             <StatCard label={lang === 'ur' ? 'کل طلبہ' : 'Total Students'} value={students.length.toLocaleString()} icon="users" tile="tile-purple" />
-            <StatCard label={lang === 'ur' ? 'اوسط حاضری' : 'Average Attendance'} value={`${avgAttendance}%`} icon="checkCircle" tile="tile-green" />
-            <StatCard label={lang === 'ur' ? 'فیس وصولی' : 'Fee Collection'} value={`Rs. ${collectedFees.toLocaleString()}`} icon="wallet" tile="tile-amber" />
+            <StatCard label={lang === 'ur' ? 'اوسط حاضری' : 'Average Attendance'} value={avgAttendance == null ? '—' : `${avgAttendance}%`} icon="checkCircle" tile="tile-green" />
+            <StatCard label={lang === 'ur' ? 'فیس وصولی' : 'Fee Collection'} value={formatMoney(collectedFees, lang)} icon="wallet" tile="tile-amber" />
             <StatCard label={lang === 'ur' ? 'فیس نادہندگان' : 'Fee Defaulters'} value={pendingFees.length} icon="alertTriangle" tile="tile-red" />
           </div>
 
@@ -260,11 +317,18 @@ export default function AdminClient({ initialProfile, data }) {
               <div className="split-2">
                 <Card className="chart-card">
                   <h3 style={{ marginBottom: 12 }}>{lang === 'ur' ? 'ہفتہ وار حاضری' : 'Weekly Attendance'}</h3>
-                  <BarChart
-                    data={data?.weeklyAttendance?.length ? data.weeklyAttendance : WEEK_DATA}
-                    primaryLabel={lang === 'ur' ? 'حاضر' : 'Present'}
-                    secondaryLabel={lang === 'ur' ? 'غیر حاضر' : 'Absent'}
-                  />
+                  {data?.weeklyAttendance?.length ? (
+                    <BarChart
+                      data={data.weeklyAttendance}
+                      lang={lang}
+                      primaryLabel={lang === 'ur' ? 'حاضر' : 'Present'}
+                      secondaryLabel={lang === 'ur' ? 'غیر حاضر' : 'Absent'}
+                    />
+                  ) : (
+                    <p style={{ color: 'var(--muted)', margin: 0 }}>
+                      {lang === 'ur' ? 'حالیہ حاضری کا ڈیٹا دستیاب نہیں۔' : 'No attendance records have been logged in the last week.'}
+                    </p>
+                  )}
                 </Card>
 
                 <Card>
@@ -304,17 +368,20 @@ export default function AdminClient({ initialProfile, data }) {
                       <div key={n.id} className="row-item">
                         <div>
                           <strong>{tr(n.title)}</strong>
-                          <small>{n.date} • {tr(n.categoryLabel)}</small>
+                          <small>{formatDate(n.publishedAt || n.date, lang)} • {tr(n.categoryLabel)}</small>
                         </div>
-                        <Badge tone="purple">{n.audience}</Badge>
+                        <Badge tone="purple">{lang === 'ur' && n.audience === 'All' ? 'تمام' : n.audience}</Badge>
                       </div>
                     ))}
                   </div>
                 </Card>
-                <Card className="keep-going">
-                  <span className="cheer-star"><Icon name="award" size={26} /></span>
-                  <h3>{lang === 'ur' ? 'جاری رکھیں!' : 'Keep Going!'}</h3>
-                  <p>{lang === 'ur' ? 'آپ کا اسکول اس ماہ بہترین کارکردگی دکھا رہا ہے۔' : 'Your school is performing great this month.'}</p>
+                <Card>
+                  <h3>{lang === 'ur' ? 'کیمپس کا خلاصہ' : 'Campus Snapshot'}</h3>
+                  <p style={{ color: 'var(--muted)', marginTop: 8 }}>
+                    {lang === 'ur'
+                      ? `${students.length} طلبہ، ${teachers.length} اساتذہ اور ${parents.length} منسلک والدین درج ہیں۔ ${pendingFees.length} فیس چالان ابھی واجب الادا ہیں۔`
+                      : `${students.length} students, ${teachers.length} teachers and ${parents.length} linked parents are on record. ${pendingFees.length} fee invoices are still unpaid.`}
+                  </p>
                 </Card>
               </div>
             </>
@@ -340,9 +407,9 @@ export default function AdminClient({ initialProfile, data }) {
                 <FilterChips
                   items={[
                     { value: 'All', label: lang === 'ur' ? 'سب' : 'All' },
-                    { value: 'Primary', label: 'Primary (PG–4)' },
-                    { value: 'Middle', label: 'Middle (5–8)' },
-                    { value: 'Secondary', label: 'Secondary (9–10)' },
+                    { value: 'Primary', label: sectionLabel('primary', lang) },
+                    { value: 'Middle', label: sectionLabel('middle', lang) },
+                    { value: 'Secondary', label: sectionLabel('secondary', lang) },
                   ]}
                   active={sectionFilter}
                   onSelect={(val) => {
@@ -372,14 +439,14 @@ export default function AdminClient({ initialProfile, data }) {
               </div>
               <Table
                 columns={[
-                  { key: 'id', label: 'ID' },
+                  { key: 'id', label: lang === 'ur' ? 'آئی ڈی' : 'ID' },
                   { key: 'name', label: lang === 'ur' ? 'نام' : 'Name' },
                   { key: 'subject', label: lang === 'ur' ? 'مضمون' : 'Subject' },
                   { key: 'classes', label: lang === 'ur' ? 'جماعتیں' : 'Classes' },
                   {
                     key: 'status',
                     label: lang === 'ur' ? 'حالت' : 'Status',
-                    render: (r) => <Badge tone={r.status === 'Active' ? 'green' : 'amber'}>{r.status}</Badge>,
+                    render: (r) => <Badge tone={r.status === 'Active' ? 'green' : 'amber'}>{statusLabel(r.status, lang)}</Badge>,
                   },
                 ]}
                 rows={teachers}
@@ -392,14 +459,14 @@ export default function AdminClient({ initialProfile, data }) {
               <h3 style={{ marginBottom: 14 }}>{lang === 'ur' ? 'والدین ڈائریکٹری' : 'Linked Parents'}</h3>
               <Table
                 columns={[
-                  { key: 'id', label: 'ID' },
+                  { key: 'id', label: lang === 'ur' ? 'آئی ڈی' : 'ID' },
                   { key: 'name', label: lang === 'ur' ? 'والدین' : 'Parent Name' },
                   { key: 'phone', label: lang === 'ur' ? 'فون' : 'Phone' },
                   { key: 'children', label: lang === 'ur' ? 'بچے' : 'Children', render: (r) => r.children.join(', ') },
                   {
                     key: 'feeStatus',
                     label: lang === 'ur' ? 'فیس اسٹیٹس' : 'Fee Status',
-                    render: (r) => <Badge tone={r.feeStatus === 'Paid' ? 'green' : r.feeStatus === 'Overdue' ? 'red' : 'amber'}>{r.feeStatus}</Badge>,
+                    render: (r) => <Badge tone={r.feeStatus === 'Paid' ? 'green' : r.feeStatus === 'Overdue' ? 'red' : 'amber'}>{statusLabel(r.feeStatus, lang)}</Badge>,
                   },
                 ]}
                 rows={parents}
@@ -417,30 +484,30 @@ export default function AdminClient({ initialProfile, data }) {
               </div>
               <Table
                 columns={[
-                  { key: 'id', label: 'Invoice' },
-                  { key: 'studentName', label: 'Student' },
-                  { key: 'className', label: 'Class' },
-                  { key: 'amount', label: 'Amount', numeric: true, render: (r) => <span className="num">Rs. {r.amount.toLocaleString()}</span> },
-                  { key: 'status', label: 'Status', render: (r) => <Badge tone={r.status === 'Paid' ? 'green' : r.status === 'Overdue' ? 'red' : 'amber'}>{r.status}</Badge> },
+                  { key: 'id', label: lang === 'ur' ? 'انوائس' : 'Invoice' },
+                  { key: 'studentName', label: lang === 'ur' ? 'طالب علم' : 'Student' },
+                  { key: 'className', label: lang === 'ur' ? 'جماعت' : 'Class' },
+                  { key: 'amount', label: lang === 'ur' ? 'رقم' : 'Amount', numeric: true, render: (r) => <span className="num">{formatMoney(r.amount, lang)}</span> },
+                  { key: 'status', label: lang === 'ur' ? 'حالت' : 'Status', render: (r) => <Badge tone={r.status === 'Paid' ? 'green' : r.status === 'Overdue' ? 'red' : 'amber'}>{statusLabel(r.status, lang)}</Badge> },
                   {
                     key: 'act',
-                    label: 'Quick Action',
+                    label: lang === 'ur' ? 'فوری عمل' : 'Quick Action',
                     render: (r) =>
                       r.status === 'Paid' ? (
-                        <Badge tone="neutral">Settled</Badge>
+                        <Badge tone="neutral">{lang === 'ur' ? 'ادا شدہ' : 'Settled'}</Badge>
                       ) : (
                         <Button
                           size="sm"
                           onClick={async () => {
                             try {
                               await recordFeePayment(r.id, 'Admin Desk');
-                              showToast(`Marked ${r.invoiceNo || r.id} Paid`);
+                              showToast(lang === 'ur' ? `${r.invoiceNo || r.id} ادا شدہ نشان زد ہو گیا` : `Marked ${r.invoiceNo || r.id} Paid`);
                             } catch {
-                              showToast('Could not mark the invoice paid');
+                              showToast(lang === 'ur' ? 'انوائس ادا شدہ نشان زد نہیں ہو سکا' : 'Could not mark the invoice paid');
                             }
                           }}
                         >
-                          Mark Paid
+                          {lang === 'ur' ? 'ادا شدہ نشان زد کریں' : 'Mark Paid'}
                         </Button>
                       ),
                   },
@@ -459,9 +526,29 @@ export default function AdminClient({ initialProfile, data }) {
                 </Link>
               </div>
               <div className="list-stack">
-                <ProgressBar value={95} label="Primary Section (Play Group – Class 4)" />
-                <ProgressBar value={91} label="Middle Section (Class 5 – Class 8)" />
-                <ProgressBar value={94} label="Secondary Section (Class 9 – Class 10)" />
+                {sectionAttendance.every((s) => s.count === 0) ? (
+                  <p style={{ color: 'var(--muted)', margin: 0 }}>
+                    {lang === 'ur' ? 'ابھی کوئی طالب علم درج نہیں۔' : 'No students are enrolled yet.'}
+                  </p>
+                ) : (
+                  sectionAttendance.map((s) => (
+                    <div key={s.section} className="row-item" style={{ alignItems: 'center' }}>
+                      <div style={{ flex: 1 }}>
+                        {s.pct == null ? (
+                          <p style={{ color: 'var(--muted)', margin: 0 }}>
+                            {sectionLabel(s.section, lang)} — {lang === 'ur' ? 'حاضری کا ریکارڈ نہیں' : 'no attendance records yet'}
+                            {' '}({s.count} {lang === 'ur' ? 'طلبہ' : 'students'})
+                          </p>
+                        ) : (
+                          <ProgressBar
+                            value={s.pct}
+                            label={`${sectionLabel(s.section, lang)} (${s.count} ${lang === 'ur' ? 'طلبہ' : 'students'})`}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </Card>
           )}
@@ -469,21 +556,16 @@ export default function AdminClient({ initialProfile, data }) {
           {activeTab === 'exams' && (
             <Card>
               <div className="card-head">
-                <h3>{lang === 'ur' ? 'امتحانی شیڈول 2026' : 'Term Examination Schedule'}</h3>
+                <h3>{lang === 'ur' ? 'امتحانی شیڈول' : 'Examination Schedule'}</h3>
                 <Link href="/quiz" className="btn btn-sm">
                   {lang === 'ur' ? 'آن لائن کوئز دیکھیں' : 'Open Quiz Module'}
                 </Link>
               </div>
-              <Table
-                columns={[
-                  { key: 'date', label: 'Date' },
-                  { key: 'day', label: 'Day', render: (r) => tr(r.day) },
-                  { key: 'subject', label: 'Subject', render: (r) => tr(r.subject) },
-                  { key: 'time', label: 'Timing' },
-                  { key: 'room', label: 'Room' },
-                ]}
-                rows={EXAM_SCHEDULE_SECONDARY}
-              />
+              <p style={{ color: 'var(--muted)', margin: 0 }}>
+                {lang === 'ur'
+                  ? 'ابھی کوئی امتحانی شیڈول پورٹل پر شائع نہیں ہوا۔ شیڈول جاری ہونے پر اطلاعات میں دکھایا جائے گا۔'
+                  : 'No examination schedule has been published to the portal yet. Published datesheets appear in Notices.'}
+              </p>
             </Card>
           )}
 
@@ -495,14 +577,22 @@ export default function AdminClient({ initialProfile, data }) {
               <Table
                 keyField="role"
                 columns={[
-                  { key: 'role', label: 'Role' },
-                  { key: 'students', label: 'Students' },
-                  { key: 'fees', label: 'Fees' },
-                  { key: 'attendance', label: 'Attendance' },
-                  { key: 'exams', label: 'Exams' },
-                  { key: 'settings', label: 'Settings' },
+                  { key: 'role', label: lang === 'ur' ? 'کردار' : 'Role' },
+                  { key: 'students', label: lang === 'ur' ? 'طلبہ' : 'Students' },
+                  { key: 'fees', label: lang === 'ur' ? 'فیس' : 'Fees' },
+                  { key: 'attendance', label: lang === 'ur' ? 'حاضری' : 'Attendance' },
+                  { key: 'exams', label: lang === 'ur' ? 'امتحانات' : 'Exams' },
+                  { key: 'settings', label: lang === 'ur' ? 'ترتیبات' : 'Settings' },
                 ]}
-                rows={ROLE_PERMISSIONS}
+                rows={ROLE_PERMISSIONS.map((r) => ({
+                  ...r,
+                  role: localizePermission(r.role, lang),
+                  students: localizePermission(r.students, lang),
+                  fees: localizePermission(r.fees, lang),
+                  attendance: localizePermission(r.attendance, lang),
+                  exams: localizePermission(r.exams, lang),
+                  settings: localizePermission(r.settings, lang),
+                }))}
               />
             </Card>
           )}
@@ -511,28 +601,19 @@ export default function AdminClient({ initialProfile, data }) {
 
           {activeTab === 'settings' && (
             <Card>
-              <h3 style={{ marginBottom: 8 }}>{lang === 'ur' ? 'سسٹم ترتیبات' : 'System & Academic Session Settings'}</h3>
+              <h3 style={{ marginBottom: 8 }}>{lang === 'ur' ? 'اکاؤنٹ اور پورٹل ترتیبات' : 'Account & Portal Settings'}</h3>
               <p style={{ marginBottom: 16 }}>
                 {lang === 'ur'
-                  ? 'موجودہ تعلیمی سال: 2026–2027 • لاہور کیمپس • دو لسانی پورٹل فعال'
-                  : 'Active Academic Session: 2026–2027 • Campus: Lahore • Bilingual English/Urdu RTL enabled.'}
+                  ? 'پورٹل کا ڈیٹا اسکول کے ڈیٹا بیس سے براہِ راست آتا ہے۔ اپنا نام، فون اور زبان پروفائل سے تبدیل کریں۔'
+                  : 'Portal data is loaded directly from the school database. Update your name, phone and language from your profile.'}
               </p>
               <div className="actions-row">
                 <Link href="/profile" className="btn btn-sm">
                   {lang === 'ur' ? 'پروفائل و زبان ترتیبات' : 'Open Profile & Language Settings'}
                 </Link>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => showToast(lang === 'ur' ? 'ترتیبات محفوظ کر لی گئیں' : 'Campus policy preferences saved')}
-                >
-                  {lang === 'ur' ? 'محفوظ کریں' : 'Save System Policy'}
-                </Button>
               </div>
             </Card>
           )}
-        </div>
-      </div>
 
       <Modal
         open={studentModalOpen}
@@ -558,9 +639,9 @@ export default function AdminClient({ initialProfile, data }) {
                 value={stuForm.section}
                 onChange={(e) => setStuForm({ ...stuForm, section: e.target.value })}
               >
-                <option value="Primary">Primary (PG – Class 4)</option>
-                <option value="Middle">Middle (Class 5 – 8)</option>
-                <option value="Secondary">Secondary (Class 9 – 10)</option>
+                <option value="Primary">{sectionLabel('primary', lang)}</option>
+                <option value="Middle">{sectionLabel('middle', lang)}</option>
+                <option value="Secondary">{sectionLabel('secondary', lang)}</option>
               </Select>
             </FormField>
             <FormField label={lang === 'ur' ? 'جماعت' : 'Class'} htmlFor="st-cls">
@@ -635,9 +716,9 @@ export default function AdminClient({ initialProfile, data }) {
           </FormField>
           <div className="actions-row" style={{ justifyContent: 'flex-end' }}>
             <Button variant="ghost" onClick={() => setTeacherModalOpen(false)}>
-              Cancel
+              {lang === 'ur' ? 'منسوخ' : 'Cancel'}
             </Button>
-            <Button type="submit">Add Teacher</Button>
+            <Button type="submit">{lang === 'ur' ? 'استاد شامل کریں' : 'Add Teacher'}</Button>
           </div>
         </form>
       </Modal>
@@ -648,7 +729,9 @@ export default function AdminClient({ initialProfile, data }) {
         title={lang === 'ur' ? 'طالب علم حذف کریں؟' : 'Remove Student Record?'}
         message={
           deleteTarget
-            ? `Are you sure you want to remove ${deleteTarget.name} (${deleteTarget.id})?`
+            ? (lang === 'ur'
+              ? `کیا آپ واقعی ${deleteTarget.name} (${deleteTarget.id}) کا ریکارڈ حذف کرنا چاہتے ہیں؟`
+              : `Are you sure you want to remove ${deleteTarget.name} (${deleteTarget.id})?`)
             : ''
         }
         confirmLabel={lang === 'ur' ? 'حذف کریں' : 'Delete'}
@@ -658,13 +741,13 @@ export default function AdminClient({ initialProfile, data }) {
           if (!deleteTarget) return;
           try {
             await deleteStudent(deleteTarget.id);
-            showToast(`Removed ${deleteTarget.name}`);
+            showToast(lang === 'ur' ? `${deleteTarget.name} کا ریکارڈ حذف ہو گیا` : `Removed ${deleteTarget.name}`);
             setDeleteTarget(null);
           } catch {
-            showToast('Could not remove the student');
+            showToast(lang === 'ur' ? 'طالب علم کا ریکارڈ حذف نہیں ہو سکا' : 'Could not remove the student');
           }
         }}
       />
-    </div>
+    </DashboardLayout>
   );
 }

@@ -25,6 +25,7 @@ import {
   Table,
 } from '../../components/ui';
 import { useProfile } from '../../lib/useProfile';
+import { formatDate, statusLabel, sectionLabel, sectionShortLabel } from '@/lib/format';
 
 const EMPTY = [];
 
@@ -41,8 +42,11 @@ export default function TeacherClient({ initialProfile, data }) {
   const homework = data?.homework || EMPTY;
   const lectures = data?.lectures || EMPTY;
   const results = data?.results || EMPTY;
+  const classes = data?.classes || EMPTY;
 
   const [tab, setTab] = useState('overview');
+  const [messages, setMessages] = useState(data?.messages || EMPTY);
+  const [markingId, setMarkingId] = useState(null);
   const [sectionFilter, setSectionFilter] = useState('All');
   const [hwOpen, setHwOpen] = useState(false);
   const [hwForm, setHwForm] = useState({ section: 'Middle', className: 'Class 7-A', subject: 'Mathematics', title: '', due: isoInDays(5) });
@@ -92,9 +96,32 @@ export default function TeacherClient({ initialProfile, data }) {
     if (!res.ok) throw new Error('marks failed');
     router.refresh();
   }
-  const avgAttendance = Math.round(
-    students.reduce((sum, s) => sum + (s.attendancePct || 0), 0) / Math.max(1, students.length)
-  );
+
+  async function markMessageRead(id) {
+    setMarkingId(id);
+    try {
+      const res = await fetch('/api/messages', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) throw new Error('mark failed');
+      const payload = await res.json().catch(() => ({}));
+      const readAt = payload.updated?.[0]?.read_at || new Date().toISOString();
+      setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, readAt } : m)));
+      showToast(lang === 'ur' ? 'پیغام پڑھا ہوا نشان زد ہو گیا' : 'Message marked as read');
+      router.refresh();
+    } catch {
+      showToast(lang === 'ur' ? 'پیغام اپ ڈیٹ نہیں ہو سکا' : 'Message could not be updated');
+    } finally {
+      setMarkingId(null);
+    }
+  }
+
+  const attendanceStudents = students.filter((s) => s.attendancePct != null);
+  const avgAttendance = attendanceStudents.length
+    ? Math.round(attendanceStudents.reduce((sum, s) => sum + s.attendancePct, 0) / attendanceStudents.length)
+    : null;
 
   const NAV_ITEMS = [
     { key: 'overview', icon: 'home', label: lang === 'ur' ? 'استاد ڈیش بورڈ' : 'Teacher Home' },
@@ -102,6 +129,7 @@ export default function TeacherClient({ initialProfile, data }) {
     { key: 'homework', icon: 'clipboard', label: lang === 'ur' ? 'ہوم ورک تفویض' : 'Homework' },
     { key: 'marks', icon: 'chart', label: lang === 'ur' ? 'نمبروں کا اندراج' : 'Enter Marks' },
     { key: 'lectures', icon: 'video', label: lang === 'ur' ? 'لیکچرز و مواد' : 'Lectures & Notes' },
+    { key: 'messages', icon: 'mail', label: lang === 'ur' ? 'والدین کے پیغامات' : 'Parent Messages' },
     { key: 'attendance', icon: 'checkCircle', externalHref: '/teacher/attendance', label: lang === 'ur' ? 'روزانہ حاضری' : 'Mark Attendance' },
     { key: 'timetable', icon: 'clock', externalHref: '/timetable', label: lang === 'ur' ? 'ٹائم ٹیبل' : 'Timetable' },
     { key: 'settings', icon: 'settings', externalHref: '/profile', label: lang === 'ur' ? 'ترتیبات' : 'Settings' },
@@ -166,11 +194,11 @@ export default function TeacherClient({ initialProfile, data }) {
       activeKey={tab}
       onSelect={setTab}
       who={profile?.full_name || 'Faculty'}
-      roleLabel={lang === 'ur' ? 'ریاضی فیکلٹی' : 'Mathematics Faculty'}
+      roleLabel={lang === 'ur' ? 'فیکلٹی' : 'Faculty'}
       avatarTone="purple"
     >
       <PortalHero
-        eyebrow={lang === 'ur' ? 'اساتذہ پورٹل · سیشن 2026' : 'Faculty portal · Session 2026'}
+        eyebrow={lang === 'ur' ? 'اساتذہ پورٹل' : 'Faculty portal'}
         title={lang === 'ur' ? 'ٹیچر ورک اسپیس' : 'Teacher Workspace'}
         subtitle={
           lang === 'ur'
@@ -271,7 +299,7 @@ export default function TeacherClient({ initialProfile, data }) {
                               : 'green'
                         }
                       >
-                        {slot.section}
+                        {sectionShortLabel(slot.section, lang)}
                       </Badge>
                     </>
                   }
@@ -279,13 +307,15 @@ export default function TeacherClient({ initialProfile, data }) {
                 />
               ))}
             </div>
-            <div style={{ marginTop: 18 }}>
-              <PortalNote title={lang === 'ur' ? 'آج کی توجہ' : "Today's focus"}>
-                {lang === 'ur'
-                  ? 'کلاس 7-A میں کسر اعشاری کے سوالات کل جمع کرائے جائیں گے۔'
-                  : 'Class 7-A fraction worksheets are collected today — mark the pending five before period five.'}
-              </PortalNote>
-            </div>
+            {homework.length > 0 && (
+              <div style={{ marginTop: 18 }}>
+                <PortalNote icon="clipboard" title={lang === 'ur' ? 'جائزے کا قطار' : 'Review queue'}>
+                  {lang === 'ur'
+                    ? `${homework.filter((h) => h.status !== 'Submitted').length} اسائنمنٹس میں ابھی جمع کرائی کا انتظار ہے۔`
+                    : `${homework.filter((h) => h.status !== 'Submitted').length} of ${homework.length} assignments are still awaiting a submission.`}
+                </PortalNote>
+              </div>
+            )}
           </Panel>
 
           <Panel
@@ -298,14 +328,19 @@ export default function TeacherClient({ initialProfile, data }) {
             }
           >
             <div className="portal-list">
+              {!homework.length && (
+                <p style={{ color: 'var(--muted)', margin: 0 }}>
+                  {lang === 'ur' ? 'ابھی کوئی ہوم ورک تفویض نہیں ہوا۔' : 'No homework has been assigned yet.'}
+                </p>
+              )}
               {homework.slice(0, 4).map((hw) => (
                 <PortalRow
                   key={hw.id}
                   mark={hw.subject.charAt(0)}
                   markTone={hw.status === 'Submitted' ? 'green' : 'gold'}
                   title={`${hw.className} · ${hw.subject}`}
-                  meta={<><span>{tr(hw.title)}</span><span>{lang === 'ur' ? 'آخری تاریخ' : 'Due'} {hw.due}</span></>}
-                  action={<Badge tone={hw.status === 'Submitted' ? 'green' : 'amber'}>{hw.status}</Badge>}
+                  meta={<><span>{tr(hw.title)}</span><span>{lang === 'ur' ? 'آخری تاریخ' : 'Due'} {formatDate(hw.dueDate || hw.due, lang)}</span></>}
+                  action={<Badge tone={hw.status === 'Submitted' ? 'green' : 'amber'}>{statusLabel(hw.status, lang)}</Badge>}
                 />
               ))}
             </div>
@@ -327,24 +362,55 @@ export default function TeacherClient({ initialProfile, data }) {
 
             <Panel
               eyebrow={lang === 'ur' ? 'کلاس ہیلتھ' : 'Class health'}
-              title={lang === 'ur' ? 'حاضری کا رجحان' : 'Attendance trend'}
+              title={lang === 'ur' ? 'حاضری کا خلاصہ' : 'Attendance summary'}
             >
-              <div className="portal-soft" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                <ProgressRing value={avgAttendance} size={92} label="Attendance" />
-                <div>
-                  <b style={{ display: 'block', color: 'var(--ink)', fontSize: '0.95rem' }}>
-                    {lang === 'ur' ? 'اوسط حاضری' : 'Average attendance'}
-                  </b>
-                  <span style={{ color: 'var(--muted)', fontSize: '0.82rem' }}>
-                    {lang === 'ur' ? `اس ہفتے ${avgAttendance}%` : `${avgAttendance}% across all assigned sections`}
-                  </span>
-                </div>
-              </div>
-              <div className="portal-list" style={{ marginTop: 14 }}>
-                <PortalRow mark="P" markTone="green" title={lang === 'ur' ? 'پرائمری' : 'Primary'} meta="PG – Class 4" action={<Badge tone="green">96%</Badge>} />
-                <PortalRow mark="M" markTone="blue" title={lang === 'ur' ? 'مڈل' : 'Middle'} meta="Class 5 – 8" action={<Badge tone="amber">91%</Badge>} />
-                <PortalRow mark="S" markTone="rose" title={lang === 'ur' ? 'ثانوی' : 'Secondary'} meta="Class 9 – 10" action={<Badge tone="purple">88%</Badge>} />
-              </div>
+              {students.length ? (
+                <>
+                  <div className="portal-soft" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                    {avgAttendance == null ? (
+                      <p style={{ color: 'var(--muted)', margin: 0 }}>
+                        {lang === 'ur'
+                          ? 'ابھی آپ کی جماعتوں کا کوئی حاضری ریکارڈ موجود نہیں۔'
+                          : 'No attendance records have been logged for your classes yet.'}
+                      </p>
+                    ) : (
+                      <>
+                        <ProgressRing value={avgAttendance} size={92} label={lang === 'ur' ? 'حاضری' : 'Attendance'} />
+                        <div>
+                          <b style={{ display: 'block', color: 'var(--ink)', fontSize: '0.95rem' }}>
+                            {lang === 'ur' ? 'اوسط حاضری' : 'Average attendance'}
+                          </b>
+                          <span style={{ color: 'var(--muted)', fontSize: '0.82rem' }}>
+                            {lang === 'ur'
+                              ? `آپ کی جماعتوں کے ${attendanceStudents.length} طلبہ کی اوسط`
+                              : `${avgAttendance}% across ${attendanceStudents.length} students with records`}
+                          </span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <div className="portal-list" style={{ marginTop: 14 }}>
+                    {classes.filter((c) => c.students > 0).map((c) => (
+                      <PortalRow
+                        key={c.name}
+                        mark={c.name.charAt(0)}
+                        markTone={c.attendance == null ? 'gold' : c.attendance >= 90 ? 'green' : 'gold'}
+                        title={c.name}
+                        meta={sectionLabel(c.section, lang)}
+                        action={
+                          <Badge tone={c.attendance == null ? 'amber' : c.attendance >= 90 ? 'green' : 'amber'}>
+                            {c.attendance == null ? '—' : `${c.attendance}%`}
+                          </Badge>
+                        }
+                      />
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p style={{ color: 'var(--muted)', margin: 0 }}>
+                  {lang === 'ur' ? 'آپ کی جماعتوں میں ابھی کوئی طالب علم درج نہیں۔' : 'No students are enrolled in your assigned classes yet.'}
+                </p>
+              )}
             </Panel>
           </div>
         </div>
@@ -355,19 +421,24 @@ export default function TeacherClient({ initialProfile, data }) {
           <div className="toolbar">
             <h3>{lang === 'ur' ? 'طلبہ کی فہرست' : 'Assigned Class Students'}</h3>
             <FilterChips
-              items={['All', 'Primary', 'Middle', 'Secondary']}
+              items={[
+                { value: 'All', label: lang === 'ur' ? 'سب' : 'All' },
+                { value: 'Primary', label: lang === 'ur' ? 'پرائمری' : 'Primary' },
+                { value: 'Middle', label: lang === 'ur' ? 'مڈل' : 'Middle' },
+                { value: 'Secondary', label: lang === 'ur' ? 'سیکنڈری' : 'Secondary' },
+              ]}
               active={sectionFilter}
               onSelect={setSectionFilter}
             />
           </div>
           <Table
             columns={[
-              { key: 'id', label: 'ID' },
-              { key: 'name', label: 'Student Name' },
-              { key: 'className', label: 'Class' },
-              { key: 'section', label: 'Section' },
-              { key: 'attendancePct', label: 'Attendance', numeric: true, render: (r) => <span className="num">{r.attendancePct}%</span> },
-              { key: 'avgMarks', label: 'Avg Score', numeric: true, render: (r) => <strong className="num">{r.avgMarks}%</strong> },
+              { key: 'id', label: lang === 'ur' ? 'آئی ڈی' : 'ID' },
+              { key: 'name', label: lang === 'ur' ? 'طالب علم کا نام' : 'Student Name' },
+              { key: 'className', label: lang === 'ur' ? 'جماعت' : 'Class' },
+              { key: 'section', label: lang === 'ur' ? 'سیکشن' : 'Section', render: (r) => sectionShortLabel(r.section, lang) },
+              { key: 'attendancePct', label: lang === 'ur' ? 'حاضری' : 'Attendance', numeric: true, render: (r) => <span className="num">{r.attendancePct == null ? '—' : `${r.attendancePct}%`}</span> },
+              { key: 'avgMarks', label: lang === 'ur' ? 'اوسط نمبر' : 'Avg Score', numeric: true, render: (r) => <strong className="num">{r.avgMarks}%</strong> },
             ]}
             rows={classStudents}
           />
@@ -384,14 +455,14 @@ export default function TeacherClient({ initialProfile, data }) {
           </div>
           <Table
             columns={[
-              { key: 'className', label: 'Class' },
-              { key: 'subject', label: 'Subject' },
-              { key: 'title', label: 'Assignment', render: (r) => tr(r.title) },
-              { key: 'due', label: 'Due Date' },
+              { key: 'className', label: lang === 'ur' ? 'جماعت' : 'Class' },
+              { key: 'subject', label: lang === 'ur' ? 'مضمون' : 'Subject' },
+              { key: 'title', label: lang === 'ur' ? 'اسائنمنٹ' : 'Assignment', render: (r) => tr(r.title) },
+              { key: 'due', label: lang === 'ur' ? 'آخری تاریخ' : 'Due Date', render: (r) => formatDate(r.dueDate || r.due, lang) },
               {
                 key: 'status',
-                label: 'Status',
-                render: (r) => <Badge tone={r.status === 'Submitted' ? 'green' : 'amber'}>{r.status}</Badge>,
+                label: lang === 'ur' ? 'حالت' : 'Status',
+                render: (r) => <Badge tone={r.status === 'Submitted' ? 'green' : 'amber'}>{statusLabel(r.status, lang)}</Badge>,
               },
             ]}
             rows={homework}
@@ -409,14 +480,14 @@ export default function TeacherClient({ initialProfile, data }) {
           </div>
           <Table
             columns={[
-              { key: 'studentName', label: 'Student' },
-              { key: 'className', label: 'Class' },
-              { key: 'subject', label: 'Subject' },
-              { key: 'marks', label: 'Marks', numeric: true, render: (r) => <strong className="num">{r.marks}/{r.total}</strong> },
-              { key: 'grade', label: 'Grade', render: (r) => <Badge tone="purple">{r.grade}</Badge> },
+              { key: 'studentName', label: lang === 'ur' ? 'طالب علم' : 'Student' },
+              { key: 'className', label: lang === 'ur' ? 'جماعت' : 'Class' },
+              { key: 'subject', label: lang === 'ur' ? 'مضمون' : 'Subject' },
+              { key: 'marks', label: lang === 'ur' ? 'نمبر' : 'Marks', numeric: true, render: (r) => <strong className="num">{r.marks}/{r.total}</strong> },
+              { key: 'grade', label: lang === 'ur' ? 'گریڈ' : 'Grade', render: (r) => <Badge tone="purple">{r.grade}</Badge> },
               {
                 key: 'edit',
-                label: 'Update',
+                label: lang === 'ur' ? 'تبدیلی' : 'Update',
                 render: (r) => (
                   <Button
                     size="sm"
@@ -426,7 +497,7 @@ export default function TeacherClient({ initialProfile, data }) {
                       setMarkVal(r.marks);
                     }}
                   >
-                    <Icon name="edit" size={14} /> Edit
+                    <Icon name="edit" size={14} /> {lang === 'ur' ? 'ترمیم' : 'Edit'}
                   </Button>
                 ),
               },
@@ -446,93 +517,132 @@ export default function TeacherClient({ initialProfile, data }) {
           </div>
           <Table
             columns={[
-              { key: 'level', label: 'Section' },
-              { key: 'subject', label: 'Subject' },
-              { key: 'title', label: 'Lesson Title', render: (r) => tr(r.title) },
-              { key: 'duration', label: 'Duration', numeric: true },
-              { key: 'teacher', label: 'Faculty' },
+              { key: 'level', label: lang === 'ur' ? 'سیکشن' : 'Section', render: (r) => sectionShortLabel(r.level, lang) },
+              { key: 'subject', label: lang === 'ur' ? 'مضمون' : 'Subject' },
+              { key: 'title', label: lang === 'ur' ? 'سبق کا عنوان' : 'Lesson Title', render: (r) => tr(r.title) },
+              { key: 'duration', label: lang === 'ur' ? 'دورانیہ' : 'Duration', numeric: true, render: (r) => lang === 'ur' ? String(r.duration).replace('min', 'منٹ') : r.duration },
+              { key: 'teacher', label: lang === 'ur' ? 'فیکلٹی' : 'Faculty' },
             ]}
             rows={lectures}
           />
         </Panel>
       )}
 
-      <Modal open={hwOpen} onClose={() => setHwOpen(false)} title="Assign New Homework">
+      {tab === 'messages' && (
+        <Panel
+          eyebrow={lang === 'ur' ? 'پیغامات' : 'Inbox'}
+          title={lang === 'ur' ? 'والدین کی طرف سے پیغامات' : 'Messages from parents'}
+          action={<Badge tone={messages.some((m) => !m.readAt) ? 'amber' : 'green'}>
+            {messages.filter((m) => !m.readAt).length} {lang === 'ur' ? 'غیر پڑھے' : 'unread'}
+          </Badge>}
+        >
+          <div className="portal-list">
+            {!messages.length && (
+              <p style={{ color: 'var(--muted)', margin: 0 }}>
+                {lang === 'ur' ? 'ابھی والدین کی طرف سے کوئی پیغام نہیں آیا۔' : 'No messages from parents yet.'}
+              </p>
+            )}
+            {messages.map((m) => (
+              <div key={m.id} className="portal-row" style={{ alignItems: 'flex-start' }}>
+                <span className="pr-mark purple" aria-hidden="true">{(m.senderName || 'P').charAt(0)}</span>
+                <div className="pr-body">
+                  <span className="pr-title">{m.senderName || (lang === 'ur' ? 'والدین' : 'Parent')}</span>
+                  <p style={{ margin: '4px 0', color: 'var(--ink)', fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>{m.body}</p>
+                  <span className="pr-meta">{formatDate(m.createdAt, lang)}</span>
+                </div>
+                <div className="pr-action">
+                  {m.readAt ? (
+                    <Badge tone="green">{lang === 'ur' ? 'پڑھا گیا' : 'Read'}</Badge>
+                  ) : (
+                    <Button size="sm" variant="ghost" disabled={markingId === m.id} onClick={() => markMessageRead(m.id)}>
+                      {markingId === m.id
+                        ? (lang === 'ur' ? 'نشان زد ہو رہا ہے…' : 'Marking…')
+                        : (lang === 'ur' ? 'پڑھا ہوا نشان زد کریں' : 'Mark read')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
+
+      <Modal open={hwOpen} onClose={() => setHwOpen(false)} title={lang === 'ur' ? 'نیا ہوم ورک تفویض کریں' : 'Assign New Homework'}>
         <form onSubmit={submitHw}>
           <div className="grid grid-2">
-            <FormField label="Section" htmlFor="hw-sec">
+            <FormField label={lang === 'ur' ? 'سیکشن' : 'Section'} htmlFor="hw-sec">
               <Select id="hw-sec" value={hwForm.section} onChange={(e) => setHwForm({ ...hwForm, section: e.target.value })}>
-                <option value="Primary">Primary (PG – 4)</option>
-                <option value="Middle">Middle (5 – 8)</option>
-                <option value="Secondary">Secondary (9 – 10)</option>
+                <option value="Primary">{sectionLabel('primary', lang)}</option>
+                <option value="Middle">{sectionLabel('middle', lang)}</option>
+                <option value="Secondary">{sectionLabel('secondary', lang)}</option>
               </Select>
             </FormField>
-            <FormField label="Class" htmlFor="hw-cls">
+            <FormField label={lang === 'ur' ? 'جماعت' : 'Class'} htmlFor="hw-cls">
               <Input id="hw-cls" value={hwForm.className} onChange={(e) => setHwForm({ ...hwForm, className: e.target.value })} />
             </FormField>
           </div>
           <div className="grid grid-2">
-            <FormField label="Subject" htmlFor="hw-sub">
+            <FormField label={lang === 'ur' ? 'مضمون' : 'Subject'} htmlFor="hw-sub">
               <Input id="hw-sub" value={hwForm.subject} onChange={(e) => setHwForm({ ...hwForm, subject: e.target.value })} />
             </FormField>
-            <FormField label="Due Date" htmlFor="hw-due">
+            <FormField label={lang === 'ur' ? 'آخری تاریخ' : 'Due Date'} htmlFor="hw-due">
               <Input id="hw-due" type="date" value={hwForm.due} onChange={(e) => setHwForm({ ...hwForm, due: e.target.value })} />
             </FormField>
           </div>
-          <FormField label="Assignment Instructions" htmlFor="hw-title" required>
+          <FormField label={lang === 'ur' ? 'اسائنمنٹ کی ہدایات' : 'Assignment Instructions'} htmlFor="hw-title" required>
             <Input
               id="hw-title"
               value={hwForm.title}
               onChange={(e) => setHwForm({ ...hwForm, title: e.target.value })}
-              placeholder="e.g., Solve Chapter 4 Practice Questions"
+              placeholder={lang === 'ur' ? 'مثلاً باب 4 کے مشقی سوالات حل کریں' : 'e.g., Solve Chapter 4 Practice Questions'}
             />
           </FormField>
           <div className="actions-row" style={{ justifyContent: 'flex-end' }}>
-            <Button variant="ghost" onClick={() => setHwOpen(false)}>Cancel</Button>
-            <Button type="submit">Assign Homework</Button>
+            <Button variant="ghost" onClick={() => setHwOpen(false)}>{lang === 'ur' ? 'منسوخ' : 'Cancel'}</Button>
+            <Button type="submit">{lang === 'ur' ? 'ہوم ورک دیں' : 'Assign Homework'}</Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={lecOpen} onClose={() => setLecOpen(false)} title="Upload Recorded Lecture">
+      <Modal open={lecOpen} onClose={() => setLecOpen(false)} title={lang === 'ur' ? 'ریکارڈڈ لیکچر اپلوڈ کریں' : 'Upload Recorded Lecture'}>
         <form onSubmit={submitLec}>
           <div className="grid grid-2">
-            <FormField label="Section" htmlFor="lc-lvl">
+            <FormField label={lang === 'ur' ? 'سیکشن' : 'Section'} htmlFor="lc-lvl">
               <Select id="lc-lvl" value={lecForm.level} onChange={(e) => setLecForm({ ...lecForm, level: e.target.value })}>
-                <option value="Primary">Primary (PG – 4)</option>
-                <option value="Middle">Middle (5 – 8)</option>
-                <option value="Secondary">Secondary (9 – 10)</option>
+                <option value="Primary">{sectionLabel('primary', lang)}</option>
+                <option value="Middle">{sectionLabel('middle', lang)}</option>
+                <option value="Secondary">{sectionLabel('secondary', lang)}</option>
               </Select>
             </FormField>
-            <FormField label="Subject" htmlFor="lc-sub">
+            <FormField label={lang === 'ur' ? 'مضمون' : 'Subject'} htmlFor="lc-sub">
               <Input id="lc-sub" value={lecForm.subject} onChange={(e) => setLecForm({ ...lecForm, subject: e.target.value })} />
             </FormField>
           </div>
-          <FormField label="Lecture Title" htmlFor="lc-title" required>
+          <FormField label={lang === 'ur' ? 'لیکچر کا عنوان' : 'Lecture Title'} htmlFor="lc-title" required>
             <Input
               id="lc-title"
               value={lecForm.title}
               onChange={(e) => setLecForm({ ...lecForm, title: e.target.value })}
-              placeholder="e.g., Quadratic Equations Visual Guide"
+              placeholder={lang === 'ur' ? 'مثلاً دو درجی مساوات کی بصری وضاحت' : 'e.g., Quadratic Equations Visual Guide'}
             />
           </FormField>
-          <FormField label="Duration" htmlFor="lc-dur">
+          <FormField label={lang === 'ur' ? 'دورانیہ' : 'Duration'} htmlFor="lc-dur">
             <Input id="lc-dur" value={lecForm.duration} onChange={(e) => setLecForm({ ...lecForm, duration: e.target.value })} />
           </FormField>
           <div className="actions-row" style={{ justifyContent: 'flex-end' }}>
-            <Button variant="ghost" onClick={() => setLecOpen(false)}>Cancel</Button>
-            <Button type="submit">Publish Lecture</Button>
+            <Button variant="ghost" onClick={() => setLecOpen(false)}>{lang === 'ur' ? 'منسوخ' : 'Cancel'}</Button>
+            <Button type="submit">{lang === 'ur' ? 'لیکچر شائع کریں' : 'Publish Lecture'}</Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={Boolean(editResult)} onClose={() => setEditResult(null)} title="Update Student Marks">
+      <Modal open={Boolean(editResult)} onClose={() => setEditResult(null)} title={lang === 'ur' ? 'طالب علم کے نمبر اپ ڈیٹ کریں' : 'Update Student Marks'}>
         {editResult && (
           <form onSubmit={submitMarks}>
             <p style={{ marginBottom: 12 }}>
               <strong>{editResult.studentName}</strong> — {editResult.subject} ({editResult.className})
             </p>
-            <FormField label="Marks (Out of 100)" htmlFor="mk-score">
+            <FormField label={lang === 'ur' ? 'نمبر (100 میں سے)' : 'Marks (Out of 100)'} htmlFor="mk-score">
               <Input
                 id="mk-score"
                 type="number"
@@ -543,8 +653,8 @@ export default function TeacherClient({ initialProfile, data }) {
               />
             </FormField>
             <div className="actions-row" style={{ justifyContent: 'flex-end' }}>
-              <Button variant="ghost" onClick={() => setEditResult(null)}>Cancel</Button>
-              <Button type="submit">Save Marks</Button>
+              <Button variant="ghost" onClick={() => setEditResult(null)}>{lang === 'ur' ? 'منسوخ' : 'Cancel'}</Button>
+              <Button type="submit">{lang === 'ur' ? 'نمبر محفوظ کریں' : 'Save Marks'}</Button>
             </div>
           </form>
         )}

@@ -111,7 +111,7 @@ export default function CourseDetailClient({ slug }) {
                     <div>
                       <strong>{tr(m.title)}</strong>
                       <small>
-                        {m.duration} • {m.type.toUpperCase()}
+                        {m.duration} • {m.type === 'video' ? (lang === 'ur' ? 'ویڈیو' : 'VIDEO') : m.type === 'quiz' ? (lang === 'ur' ? 'کوئز' : 'QUIZ') : (lang === 'ur' ? 'مطالعہ' : 'READING')}
                       </small>
                     </div>
                   </div>
@@ -156,8 +156,8 @@ export default function CourseDetailClient({ slug }) {
           <div>
             <div
               style={{
-                background: 'linear-gradient(135deg, #1e1b4b, #3b2d86)',
-                color: '#fff',
+                background: 'linear-gradient(135deg, var(--navy), var(--navy-2))',
+                color: 'var(--on-dark)',
                 borderRadius: 16,
                 padding: '32px 22px',
                 textAlign: 'center',
@@ -165,10 +165,10 @@ export default function CourseDetailClient({ slug }) {
               }}
             >
               <Icon name={previewMod.type === 'video' ? 'video' : 'fileText'} size={36} />
-              <p style={{ color: '#e9e7ff', marginTop: 10, fontWeight: 600 }}>
+              <p style={{ color: 'var(--on-dark)', marginTop: 10, fontWeight: 600 }}>
                 {tr(previewMod.title)}
               </p>
-              <small style={{ color: '#c4b5fd' }}>
+              <small style={{ color: 'var(--purple-light)' }}>
                 {course.teacher} • {previewMod.duration}
               </small>
             </div>

@@ -6,6 +6,7 @@ import DashboardLayout from '../../components/DashboardLayout';
 import Icon from '../../components/Icons';
 import StatCard from '../../components/StatCard';
 import { useProfile } from '../../lib/useProfile';
+import { formatDate, formatMoney, statusLabel, sectionShortLabel } from '@/lib/format';
 import {
   Badge,
   Button,
@@ -47,7 +48,7 @@ export default function AccountantClient({ initialProfile, data }) {
     { key: 'overview', icon: 'home', label: lang === 'ur' ? 'مالیاتی جائزہ' : 'Finance Overview' },
     { key: 'challans', icon: 'wallet', label: lang === 'ur' ? 'فیس چالان' : 'Fee Challans' },
     { key: 'defaulters', icon: 'alertTriangle', label: lang === 'ur' ? 'واجب الادا فہرست' : 'Defaulters' },
-    { key: 'ledger', icon: 'fileText', label: lang === 'ur' ? 'ادائیگی ریکارڈ' : 'Receipt Ledger' },
+    { key: 'ledger', icon: 'fileText', label: lang === 'ur' ? 'ادائیگی لیجر' : 'Payment Ledger' },
     { key: 'structure', icon: 'chart', label: lang === 'ur' ? 'فیس اسٹرکچر' : 'Fee Structure' },
     { key: 'settings', icon: 'settings', externalHref: '/profile', label: lang === 'ur' ? 'ترتیبات' : 'Settings' },
   ];
@@ -103,47 +104,66 @@ export default function AccountantClient({ initialProfile, data }) {
     });
   }, [fees]);
 
-  const exportCsv = () => {
+  const downloadCsv = (rows, filename) => {
     const header = 'InvoiceID,Student,Class,Month,Amount,Paid,Status,Date,Method';
-    const body = fees.map(
+    const body = rows.map(
       (f) => `${f.invoiceNo},"${f.studentName}","${f.className}","${f.month}",${f.amount},${f.paidAmount},${f.status},"${f.date}","${f.method}"`
     );
     const blob = new Blob([[header, ...body].join('\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'brightpath-fee-ledger.csv';
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(lang === 'ur' ? 'فیس لیجر CSV ڈاؤن لوڈ ہو گیا!' : 'Exported brightpath-fee-ledger.csv');
+  };
+
+  const exportCsv = () => {
+    downloadCsv(fees, 'brightpath-fee-ledger.csv');
+    showToast(lang === 'ur' ? 'فیس لیجر CSV تیار ہے' : 'Fee ledger CSV prepared');
+  };
+
+  const exportDefaultersCsv = () => {
+    if (!stats.defaulters.length) {
+      showToast(lang === 'ur' ? 'کوئی واجب الادا چالان نہیں' : 'No pending invoices to export');
+      return;
+    }
+    downloadCsv(stats.defaulters, 'brightpath-defaulters.csv');
+    showToast(lang === 'ur' ? 'واجب الادا فہرست CSV تیار ہے' : 'Defaulters CSV prepared');
   };
 
   const receiptColumns = [
     { key: 'receiptNo', label: lang === 'ur' ? 'رسید' : 'Receipt' },
     { key: 'studentName', label: lang === 'ur' ? 'طالب علم' : 'Student' },
     { key: 'className', label: lang === 'ur' ? 'جماعت' : 'Class' },
-    { key: 'amount', label: lang === 'ur' ? 'رقم' : 'Amount', numeric: true, render: (r) => <span className="num">Rs. {r.amount.toLocaleString()}</span> },
-    { key: 'method', label: lang === 'ur' ? 'ذریعہ' : 'Method' },
-    { key: 'date', label: lang === 'ur' ? 'تاریخ' : 'Date' },
+    { key: 'amount', label: lang === 'ur' ? 'رقم' : 'Amount', numeric: true, render: (r) => <span className="num">{formatMoney(r.amount, lang)}</span> },
+    { key: 'method', label: lang === 'ur' ? 'ذریعہ' : 'Method', render: (r) => statusLabel(r.method, lang) },
+    { key: 'date', label: lang === 'ur' ? 'تاریخ' : 'Date', render: (r) => formatDate(r.paidAt || r.date, lang) },
   ];
 
   const columns = [
-    { key: 'invoiceNo', label: 'Invoice ID' },
+    { key: 'invoiceNo', label: lang === 'ur' ? 'انوائس نمبر' : 'Invoice ID' },
     { key: 'studentName', label: lang === 'ur' ? 'طالب علم' : 'Student' },
     { key: 'className', label: lang === 'ur' ? 'جماعت' : 'Class' },
-    { key: 'amount', label: lang === 'ur' ? 'رقم' : 'Amount', numeric: true, render: (r) => <span className="num">Rs. {r.amount.toLocaleString()}</span> },
+    { key: 'amount', label: lang === 'ur' ? 'رقم' : 'Amount', numeric: true, render: (r) => <span className="num">{formatMoney(r.amount, lang)}</span> },
     {
       key: 'status',
       label: lang === 'ur' ? 'حالت' : 'Status',
-      render: (r) => <Badge tone={r.status === 'Paid' ? 'green' : r.status === 'Overdue' ? 'red' : 'amber'}>{r.status}</Badge>,
+      render: (r) => <Badge tone={r.status === 'Paid' ? 'green' : r.status === 'Overdue' ? 'red' : 'amber'}>{statusLabel(r.status, lang)}</Badge>,
     },
-    { key: 'date', label: lang === 'ur' ? 'تاریخ' : 'Date' },
+    {
+      key: 'date',
+      label: lang === 'ur' ? 'تاریخ' : 'Date',
+      render: (r) => r.paidAt
+        ? formatDate(r.paidAt, lang)
+        : `${lang === 'ur' ? 'مقررہ' : 'Due'} ${formatDate(r.dueDate || r.date, lang)}`,
+    },
     {
       key: 'action',
       label: lang === 'ur' ? 'عمل' : 'Action',
       render: (r) =>
         r.status === 'Paid' ? (
-          <Badge tone="neutral">{r.method}</Badge>
+          <Badge tone="neutral">{statusLabel(r.method, lang)}</Badge>
         ) : (
           <Button size="sm" onClick={() => setSelectedInv(r)}>
             {lang === 'ur' ? 'وصول کریں' : 'Collect Fee'}
@@ -158,7 +178,7 @@ export default function AccountantClient({ initialProfile, data }) {
       activeKey={tab}
       onSelect={setTab}
       who={profile?.full_name || 'Accounts'}
-      roleLabel={lang === 'ur' ? 'اکاؤنٹنٹ' : 'Senior Accountant'}
+      roleLabel={lang === 'ur' ? 'اکاؤنٹنٹ' : 'Accountant'}
       avatarTone="green"
     >
       <div className="dash-header">
@@ -167,7 +187,7 @@ export default function AccountantClient({ initialProfile, data }) {
           <p>
             {lang === 'ur'
               ? 'فیس وصولی، نادہندگان کی نگرانی، رسیدیں اور ماہانہ مالیاتی رپورٹس'
-              : 'Fee collection, defaulters tracking, digital receipts, and campus revenue analytics.'}
+              : 'Fee collection, defaulters tracking, fee ledger, and campus fee summaries.'}
           </p>
         </div>
         <div className="actions-row">
@@ -180,31 +200,31 @@ export default function AccountantClient({ initialProfile, data }) {
 
       <div className="stat-row">
         <StatCard
-          label={lang === 'ur' ? 'موصول شدہ فیس' : 'Collected This Month'}
-          value={`Rs. ${stats.totalCollected.toLocaleString()}`}
-          delta={`${stats.rate}% collected`}
+          label={lang === 'ur' ? 'کل وصولی' : 'Total Collected'}
+          value={formatMoney(stats.totalCollected, lang)}
+          delta={lang === 'ur' ? `${fees.filter((f) => f.status === 'Paid').length} ادا شدہ انوائسز` : `${fees.filter((f) => f.status === 'Paid').length} paid invoices`}
           icon="wallet"
           tile="tile-green"
         />
         <StatCard
           label={lang === 'ur' ? 'واجب الادا رقم' : 'Pending Receivables'}
-          value={`Rs. ${stats.pendingSum.toLocaleString()}`}
-          delta={`${stats.defaulters.length} open invoices`}
+          value={formatMoney(stats.pendingSum, lang)}
+          delta={lang === 'ur' ? `${stats.defaulters.length} کھلے انوائسز` : `${stats.defaulters.length} open invoices`}
           deltaType={stats.pendingSum > 0 ? 'down' : 'up'}
           icon="clock"
           tile="tile-amber"
         />
         <StatCard
-          label={lang === 'ur' ? 'کل بلنگ' : 'Total Monthly Billing'}
-          value={`Rs. ${stats.totalBilled.toLocaleString()}`}
-          delta="Dec 2026 Cycle"
+          label={lang === 'ur' ? 'کل بلنگ' : 'Total Billed'}
+          value={formatMoney(stats.totalBilled, lang)}
+          delta={lang === 'ur' ? `${fees.length} انوائسز ریکارڈ پر` : `${fees.length} invoices on record`}
           icon="chart"
           tile="tile-purple"
         />
         <StatCard
           label={lang === 'ur' ? 'وصولی کی شرح' : 'Collection Rate'}
           value={`${stats.rate}%`}
-          delta="Target 95%"
+          delta={lang === 'ur' ? 'وصول شدہ ÷ کل بلنگ' : 'Collected ÷ billed'}
           icon="checkCircle"
           tile="tile-blue"
         />
@@ -214,7 +234,7 @@ export default function AccountantClient({ initialProfile, data }) {
         <div className="grid grid-2">
           <div>
           <Card>
-            <h3>{lang === 'ur' ? 'وصولی ہدف کی پیش رفت' : 'Monthly Collection Target'}</h3>
+            <h3>{lang === 'ur' ? 'سیکشن کے لحاظ سے وصولی' : 'Collection by Section'}</h3>
             <p style={{ marginBottom: 16 }}>
               {lang === 'ur' ? 'پلے گروپ تا جماعت دہم تمام سیکشنز' : 'Combined across PG–4, Middle 5–8, and Secondary 9–10'}
             </p>
@@ -224,7 +244,7 @@ export default function AccountantClient({ initialProfile, data }) {
                 <ProgressBar
                   key={s.section}
                   value={s.rate}
-                  label={`${s.section} — ${s.rate}%`}
+                  label={`${sectionShortLabel(s.section, lang)} — ${s.rate}%`}
                 />
               ))}
             </div>
@@ -247,11 +267,11 @@ export default function AccountantClient({ initialProfile, data }) {
                 <div key={f.id} className="row-item">
                   <div>
                     <strong>{f.studentName}</strong>
-                    <small className="num">{f.receiptNo} • {f.date}</small>
+                    <small className="num">{f.receiptNo} • {formatDate(f.paidAt || f.date, lang)}</small>
                   </div>
                   <div className="actions-row">
-                    <strong className="num" style={{ color: 'var(--green)' }}>Rs. {f.amount.toLocaleString()}</strong>
-                    <Badge tone="green">{f.method}</Badge>
+                    <strong className="num" style={{ color: 'var(--green)' }}>{formatMoney(f.amount, lang)}</strong>
+                    <Badge tone="green">{statusLabel(f.method, lang)}</Badge>
                   </div>
                 </div>
               ))}
@@ -274,11 +294,11 @@ export default function AccountantClient({ initialProfile, data }) {
                       {d.studentName} ({d.className})
                     </strong>
                     <small className="num">
-                      {d.invoiceNo} • Rs. {d.amount.toLocaleString()} • {d.date}
+                      {d.invoiceNo} • {formatMoney(d.amount, lang)} • {formatDate(d.dueDate || d.date, lang)}
                     </small>
                   </div>
                   <div className="actions-row">
-                    <Badge tone={d.status === 'Overdue' ? 'red' : 'amber'}>{d.status}</Badge>
+                    <Badge tone={d.status === 'Overdue' ? 'red' : 'amber'}>{statusLabel(d.status, lang)}</Badge>
                     <Button size="sm" onClick={() => setSelectedInv(d)}>
                       {lang === 'ur' ? 'وصول کریں' : 'Collect'}
                     </Button>
@@ -299,7 +319,12 @@ export default function AccountantClient({ initialProfile, data }) {
               placeholder={lang === 'ur' ? 'انوائس یا نام تلاش کریں…' : 'Search invoice or student…'}
             />
             <FilterChips
-              items={['All', 'Paid', 'Pending', 'Overdue']}
+              items={[
+                { value: 'All', label: lang === 'ur' ? 'سب' : 'All' },
+                { value: 'Paid', label: lang === 'ur' ? 'ادا شدہ' : 'Paid' },
+                { value: 'Pending', label: lang === 'ur' ? 'واجب الادا' : 'Pending' },
+                { value: 'Overdue', label: lang === 'ur' ? 'تاخیر شدہ' : 'Overdue' },
+              ]}
               active={statusFilter}
               onSelect={setStatusFilter}
             />
@@ -312,19 +337,9 @@ export default function AccountantClient({ initialProfile, data }) {
         <Card>
           <div className="card-head">
             <h3>{lang === 'ur' ? 'تاخیر شدہ اور واجب الادا طلبہ' : 'Pending & Overdue Accounts'}</h3>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                showToast(
-                  lang === 'ur'
-                    ? `${stats.defaulters.length} والدین کو فیس یاددہانی بھیج دی گئی`
-                    : `Sent SMS fee reminder to ${stats.defaulters.length} guardians`
-                )
-              }
-            >
-              <Icon name="bell" size={16} />
-              {lang === 'ur' ? 'سب کو یاددہانی بھیجیں' : 'Send Bulk Reminder'}
+            <Button variant="ghost" size="sm" onClick={exportDefaultersCsv}>
+              <Icon name="download" size={16} />
+              {lang === 'ur' ? 'واجب الادا CSV ڈاؤن لوڈ' : 'Export Defaulters CSV'}
             </Button>
           </div>
           <Table columns={columns} rows={stats.defaulters} />
@@ -334,7 +349,7 @@ export default function AccountantClient({ initialProfile, data }) {
       {tab === 'ledger' && (
         <Card>
           <h3 style={{ marginBottom: 14 }}>
-            {lang === 'ur' ? 'تصدیق شدہ ادائیگی ریکارڈ' : 'Paid Receipt Ledger'}
+            {lang === 'ur' ? 'ادائیگیوں کا لیجر' : 'Payment Ledger'}
           </h3>
           <Table columns={receiptColumns} rows={receipts} />
         </Card>
@@ -343,14 +358,14 @@ export default function AccountantClient({ initialProfile, data }) {
       {tab === 'structure' && (
         <Card>
           <h3 style={{ marginBottom: 14 }}>
-            {lang === 'ur' ? 'سیکشن کے لحاظ سے ماہانہ فیس' : 'Monthly Fee Structure (Session 2026)'}
+            {lang === 'ur' ? 'سیکشن کے لحاظ سے ماہانہ فیس' : 'Monthly Fee Structure'}
           </h3>
           <Table
             columns={[
-              { key: 'section', label: lang === 'ur' ? 'سیکشن' : 'Academic Section' },
+              { key: 'section', label: lang === 'ur' ? 'سیکشن' : 'Academic Section', render: (r) => sectionShortLabel(r.section, lang) },
               { key: 'invoices', label: lang === 'ur' ? 'چالان' : 'Invoices', numeric: true },
-              { key: 'average', label: lang === 'ur' ? 'اوسط ماہانہ' : 'Average Monthly', numeric: true, render: (r) => <span className="num">Rs. {r.average.toLocaleString()}</span> },
-              { key: 'collected', label: lang === 'ur' ? 'وصول شدہ' : 'Collected', numeric: true, render: (r) => <strong className="num">Rs. {r.collected.toLocaleString()}</strong> },
+              { key: 'average', label: lang === 'ur' ? 'اوسط ماہانہ' : 'Average Monthly', numeric: true, render: (r) => <span className="num">{formatMoney(r.average, lang)}</span> },
+              { key: 'collected', label: lang === 'ur' ? 'وصول شدہ' : 'Collected', numeric: true, render: (r) => <strong className="num">{formatMoney(r.collected, lang)}</strong> },
             ]}
             rows={feeStructure}
           />
@@ -366,14 +381,14 @@ export default function AccountantClient({ initialProfile, data }) {
           <div>
             <p style={{ marginBottom: 12 }}>
               {selectedInv.studentName} ({selectedInv.className}) —{' '}
-              <strong className="num">Rs. {selectedInv.amount.toLocaleString()}</strong>
+              <strong className="num">{formatMoney(selectedInv.amount, lang)}</strong>
             </p>
             <FormField label={lang === 'ur' ? 'ادائیگی کا ذریعہ' : 'Payment Method'} htmlFor="acc-method">
               <Select id="acc-method" value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
-                <option value="Bank Transfer">Bank Transfer</option>
-                <option value="JazzCash">JazzCash</option>
-                <option value="Easypaisa">Easypaisa</option>
-                <option value="Cash Desk">Cash Desk</option>
+                <option value="Bank Transfer">{lang === 'ur' ? 'بینک ٹرانسفر' : 'Bank Transfer'}</option>
+                <option value="JazzCash">{lang === 'ur' ? 'جاز کیش' : 'JazzCash'}</option>
+                <option value="Easypaisa">{lang === 'ur' ? 'ایزی پیسہ' : 'Easypaisa'}</option>
+                <option value="Cash Desk">{lang === 'ur' ? 'اسکول دفتر میں نقد' : 'Cash Desk'}</option>
               </Select>
             </FormField>
             <div className="actions-row" style={{ justifyContent: 'flex-end' }}>
@@ -385,10 +400,12 @@ export default function AccountantClient({ initialProfile, data }) {
                 onClick={async () => {
                   try {
                     await recordFeePayment(selectedInv.id, payMethod);
-                    showToast(`Invoice ${selectedInv.invoiceNo} marked Paid (${payMethod})`);
+                    showToast(lang === 'ur'
+                      ? `انوائس ${selectedInv.invoiceNo} ادا شدہ نشان زد ہو گیا (${statusLabel(payMethod, lang)})`
+                      : `Invoice ${selectedInv.invoiceNo} marked Paid (${payMethod})`);
                     setSelectedInv(null);
                   } catch {
-                    showToast('Could not mark the invoice paid');
+                    showToast(lang === 'ur' ? 'انوائس ادا شدہ نشان زد نہیں ہو سکا' : 'Could not mark the invoice paid');
                   }
                 }}
               >

@@ -2,26 +2,26 @@
 import { useState } from 'react';
 import { useApp } from '../../components/AppProvider';
 import { Button, Card, FilterChips, Table } from '../../components/ui';
-import { TIMETABLE, TIMETABLE_DAYS, TIMETABLE_SLOTS } from '@/lib/schoolData';
+import { TIMETABLE_DAYS } from '@/lib/schoolData';
+import { sectionLabel } from '@/lib/format';
 
 export default function TimetableClient({ data }) {
   const { lang, tr } = useApp();
   const ur = lang === 'ur';
-  const [view, setView] = useState(data?.defaultView || 'Middle');
+  const [view, setView] = useState(data?.defaultView || '');
 
-  const live = data?.timetables;
-  const views = live
-    ? Object.entries(live).map(([value, t]) => ({ value, label: t.label }))
-    : [
-        { value: 'Primary', label: ur ? 'پرائمری (جماعت 4-A)' : 'Primary (Class 4-A)' },
-        { value: 'Middle', label: ur ? 'مڈل (جماعت 7-A)' : 'Middle (Class 7-A)' },
-        { value: 'Secondary', label: ur ? 'سیکنڈری (جماعت 10-A)' : 'Secondary (Class 10-A)' },
-        { value: 'Teacher', label: ur ? 'استاد (ریاضی)' : 'Teacher (Mathematics)' },
-      ];
-
-  const rows = live
-    ? (live[view]?.rows || []).map((row) => ({ id: row.time, cells: row.cells }))
-    : TIMETABLE[view].map((cells, i) => ({ id: TIMETABLE_SLOTS[i], cells }));
+  const live = data?.timetables || {};
+  const viewLabel = (value, t) => {
+    if (value === 'Teacher') {
+      const name = String(t.label || '').replace(/ — schedule$/, '');
+      if (!ur) return t.label;
+      return name && name !== 'Staff schedule' ? `${name} — شیڈول` : 'اساتذہ کا شیڈول';
+    }
+    return t.className ? `${sectionLabel(value, lang)} (${t.className})` : sectionLabel(value, lang);
+  };
+  const views = Object.entries(live).map(([value, t]) => ({ value, label: viewLabel(value, t) }));
+  const activeView = views.some((v) => v.value === view) ? view : views[0]?.value;
+  const rows = (live[activeView]?.rows || []).map((row) => ({ id: row.time, cells: row.cells }));
   const columns = [
     { key: 'id', label: ur ? 'وقت' : 'Time', render: (r) => <strong className="num">{r.id}</strong> },
     ...TIMETABLE_DAYS.map((d, i) => ({
@@ -39,12 +39,12 @@ export default function TimetableClient({ data }) {
       </div>
 
       <div className="no-print">
-        <FilterChips items={views} active={view} onSelect={setView} ariaLabel={ur ? 'ٹائم ٹیبل منتخب کریں' : 'Choose timetable'} />
+        <FilterChips items={views} active={activeView} onSelect={setView} ariaLabel={ur ? 'ٹائم ٹیبل منتخب کریں' : 'Choose timetable'} />
       </div>
 
       <Card className="tt-card">
         <div className="card-head">
-          <h3>{views.find((v) => v.value === view).label}</h3>
+          <h3>{views.find((v) => v.value === activeView)?.label || (ur ? 'ٹائم ٹیبل' : 'Timetable')}</h3>
           <Button variant="ghost" size="sm" className="no-print" onClick={() => window.print()}>
             {ur ? 'پرنٹ کریں' : 'Print'}
           </Button>

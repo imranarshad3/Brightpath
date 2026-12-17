@@ -1,6 +1,7 @@
 import ResultsClient from './ResultsClient';
 import { requirePortal } from '@/lib/portal';
 import { getScopedResults } from '@/lib/queries/staff';
+import DashboardLayout from '@/components/DashboardLayout';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,5 +15,9 @@ export default async function ResultsPage() {
     roles: ['student', 'parent', 'teacher', 'admin', 'principal', 'accountant'],
   });
   const data = await getScopedResults(profile);
-  return <ResultsClient initialResults={data.rows} canFilter={data.canFilter} />;
+  return (
+    <DashboardLayout profile={profile}>
+      <ResultsClient initialResults={data.rows} canFilter={data.canFilter} />
+    </DashboardLayout>
+  );
 }

@@ -24,7 +24,7 @@ export async function GET() {
 
       const attendanceRows = attendanceRes.data || [];
       const presentCount = attendanceRows.filter((a) => a.status === 'Present').length;
-      const attendancePercentage = attendanceRows.length > 0 ? Math.round((presentCount / attendanceRows.length) * 100) : 100;
+      const attendancePercentage = attendanceRows.length > 0 ? Math.round((presentCount / attendanceRows.length) * 100) : null;
 
       const feeRows = feesRes.data || [];
       const pendingFees = feeRows.filter((f) => f.status !== 'Paid').reduce((sum, f) => sum + (f.amount || 0), 0);

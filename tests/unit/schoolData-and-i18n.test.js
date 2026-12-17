@@ -50,7 +50,6 @@ describe('lib/i18n', () => {
   it('maintains exact key parity between English and Urdu translations', () => {
     expect(collectKeys(TRANSLATIONS.en)).toEqual(collectKeys(TRANSLATIONS.ur));
     expect(TRANSLATIONS.en.home.stats.length).toBe(TRANSLATIONS.ur.home.stats.length);
-    expect(TRANSLATIONS.en.home.testimonials.length).toBe(TRANSLATIONS.ur.home.testimonials.length);
     expect(TRANSLATIONS.en.home.strip.length).toBe(TRANSLATIONS.ur.home.strip.length);
   });
 });

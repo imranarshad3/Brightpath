@@ -14,6 +14,8 @@ const STATIC_ROUTES = [
   '/notices',
   '/calendar',
   '/contact',
+  '/privacy',
+  '/terms',
 ];
 
 export default function sitemap() {
