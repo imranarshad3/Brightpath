@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentProfile } from '@/lib/auth';
 import { canPublishNotices } from '@/lib/permissions';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -56,6 +57,15 @@ export async function POST(request) {
       .single();
 
     if (error) throw error;
+    await logAudit({
+      profile,
+      action: 'notice.published',
+      entityType: 'notice',
+      entityId: data.id,
+      summary: `Published notice: ${title}`,
+      metadata: { category: data.category, pinned: Boolean(data.pinned) },
+      request,
+    });
     return NextResponse.json({ notice: data }, { status: 201 });
   } catch (err) {
     console.error('POST /api/notices', err);

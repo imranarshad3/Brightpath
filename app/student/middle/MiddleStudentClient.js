@@ -8,8 +8,12 @@ import { ProgramKid, SubjectArtwork } from '../../../components/Illustrations';
 import DashboardLayout from '../../../components/DashboardLayout';
 import NoticesCard from '../../../components/NoticesCard';
 import { Badge, Button, Card, Modal, Table, Tabs } from '../../../components/ui';
+import ExamSchedulePanel from '../../../components/ExamSchedulePanel';
+import { AttachmentLinks } from '../../../components/HomeworkAttachments';
 import { useProfile } from '../../../lib/useProfile';
 import { formatDate, statusLabel, termLabel } from '@/lib/format';
+import StudentHomeworkWork from '../../../components/StudentHomeworkWork';
+import ExamSchedulePanel from '../../../components/ExamSchedulePanel';
 
 const SUBJECT_TILES = [
   { slug: 'mathematics', en: 'Mathematics', ur: 'ریاضی' },
@@ -22,24 +26,12 @@ const SUBJECT_TILES = [
 const EMPTY = [];
 
 export default function MiddleStudentClient({ initialProfile, data }) {
-  const { lang, tr, showToast } = useApp();
-  const router = useRouter();
+  const { lang, tr } = useApp();
   const homework = data?.homework || EMPTY;
   const lectures = data?.lectures || EMPTY;
   const results = data?.results || EMPTY;
   const { profile } = useProfile(initialProfile);
 
-  async function toggleHomeworkStatus(id) {
-    const row = homework.find((h) => h.id === id);
-    const next = row?.status === 'Submitted' ? 'Pending' : 'Submitted';
-    const res = await fetch(`/api/homework/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: next }),
-    });
-    if (!res.ok) throw new Error('submit failed');
-    router.refresh();
-  }
   const [tab, setTab] = useState('overview');
   const [activeLecture, setActiveLecture] = useState(null);
 
@@ -53,6 +45,7 @@ export default function MiddleStudentClient({ initialProfile, data }) {
   const myLectures = lectures.filter((l) => l.level === 'Middle' || l.level === 'Primary');
   const myResults = results.filter((r) => r.section === 'Middle');
   const notices = data?.notices || EMPTY;
+  const exams = data?.exams || EMPTY;
   const stars = Number(data?.stars) || 0;
   const overall = myResults.length
     ? Math.round(
@@ -66,6 +59,8 @@ export default function MiddleStudentClient({ initialProfile, data }) {
     { id: 'homework', label: lang === 'ur' ? 'ہوم ورک' : 'Homework', icon: 'clipboard', count: myHomework.length },
     { id: 'lectures', label: lang === 'ur' ? 'ریکارڈڈ لیکچرز' : 'Lectures', icon: 'video', count: myLectures.length },
     { id: 'results', label: lang === 'ur' ? 'نتائج' : 'Results', icon: 'chart' },
+    { id: 'exams', label: lang === 'ur' ? 'ڈیٹ شیٹ' : 'Exam Schedule', icon: 'calendar' },
+    { id: 'exams', label: lang === 'ur' ? 'ڈیٹ شیٹ' : 'Datesheet', icon: 'calendar' },
     { id: 'activities', label: lang === 'ur' ? 'سرگرمیاں' : 'Activities', icon: 'sparkles' },
   ];
 
@@ -146,47 +141,7 @@ export default function MiddleStudentClient({ initialProfile, data }) {
               <h3 style={{ marginBottom: 14 }}>
                 {lang === 'ur' ? 'ہوم ورک اور اسائنمنٹس' : 'Middle Section Homework'}
               </h3>
-              <div className="list-stack">
-                {!myHomework.length && (
-                  <p style={{ color: 'var(--muted)', margin: 0 }}>
-                    {lang === 'ur' ? 'ابھی کوئی ہوم ورک تفویض نہیں ہوا۔' : 'No homework has been assigned yet.'}
-                  </p>
-                )}
-                {myHomework.map((hw) => {
-                  const done = hw.status === 'Submitted';
-                  return (
-                    <div key={hw.id} className="row-item">
-                      <div>
-                        <strong>
-                          {hw.subject} — {tr(hw.title)}
-                        </strong>
-                        <small>
-                          {hw.className} • {lang === 'ur' ? 'آخری تاریخ' : 'Due'} {formatDate(hw.dueDate || hw.due, lang)}
-                        </small>
-                      </div>
-                      <div className="actions-row">
-                        <Badge tone={done ? 'green' : 'amber'}>{statusLabel(hw.status, lang)}</Badge>
-                        <Button
-                          size="sm"
-                          variant={done ? 'ghost' : 'primary'}
-                          onClick={async () => {
-                            try {
-                              await toggleHomeworkStatus(hw.id);
-                              showToast(!done
-                                ? (lang === 'ur' ? 'ہوم ورک جمع ہو گیا!' : 'Homework submitted!')
-                                : (lang === 'ur' ? 'دوبارہ واجب الادا نشان زد ہو گیا' : 'Marked back to Pending'));
-                            } catch {
-                              showToast(lang === 'ur' ? 'ہوم ورک اپ ڈیٹ نہیں ہو سکا' : 'Could not update homework');
-                            }
-                          }}
-                        >
-                          {done ? (lang === 'ur' ? 'واپس لیں' : 'Undo Submit') : (lang === 'ur' ? 'کام جمع کرائیں' : 'Submit Work')}
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <StudentHomeworkWork items={myHomework} />
             </Card>
           )}
 
@@ -238,6 +193,10 @@ export default function MiddleStudentClient({ initialProfile, data }) {
                 rows={myResults}
               />
             </Card>
+          )}
+
+          {tab === 'exams' && (
+            <ExamSchedulePanel initialExams={exams} />
           )}
 
           {tab === 'activities' && (

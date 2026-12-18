@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentProfile } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -96,6 +97,16 @@ export async function POST(request) {
       .eq('id', fee_id);
 
     if (feeUpdateError) throw feeUpdateError;
+
+    await logAudit({
+      profile,
+      action: 'fee.transaction_recorded',
+      entityType: 'fee',
+      entityId: fee_id,
+      summary: `Recorded fee transaction for invoice ${fee_id}`,
+      metadata: { transactionId: data.id, amount: numericAmount, method },
+      request,
+    });
 
     return NextResponse.json({ transaction: data }, { status: 201 });
   } catch (err) {

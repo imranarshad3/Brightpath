@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentProfile, sectionLabel } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -88,6 +89,16 @@ export async function POST(request) {
       .single();
 
     if (error) throw error;
+
+    await logAudit({
+      profile,
+      action: 'homework.assigned',
+      entityType: 'homework',
+      entityId: data.id,
+      summary: `Assigned ${subject} homework to ${className}`,
+      metadata: { section, className, dueDate: data.due_date },
+      request,
+    });
 
     // Students in the class can see it straight away in their portal.
     return NextResponse.json({ homework: data }, { status: 201 });

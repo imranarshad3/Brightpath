@@ -24,6 +24,9 @@ import {
   Select,
   Table,
 } from '../../components/ui';
+import HomeworkAttachmentManager from '../../components/HomeworkAttachments';
+import MessagingPanel from '../../components/MessagingPanel';
+import ExamSchedulePanel from '../../components/ExamSchedulePanel';
 import { useProfile } from '../../lib/useProfile';
 import { formatDate, statusLabel, sectionLabel, sectionShortLabel } from '@/lib/format';
 
@@ -45,8 +48,6 @@ export default function TeacherClient({ initialProfile, data }) {
   const classes = data?.classes || EMPTY;
 
   const [tab, setTab] = useState('overview');
-  const [messages, setMessages] = useState(data?.messages || EMPTY);
-  const [markingId, setMarkingId] = useState(null);
   const [sectionFilter, setSectionFilter] = useState('All');
   const [hwOpen, setHwOpen] = useState(false);
   const [hwForm, setHwForm] = useState({ section: 'Middle', className: 'Class 7-A', subject: 'Mathematics', title: '', due: isoInDays(5) });
@@ -97,27 +98,6 @@ export default function TeacherClient({ initialProfile, data }) {
     router.refresh();
   }
 
-  async function markMessageRead(id) {
-    setMarkingId(id);
-    try {
-      const res = await fetch('/api/messages', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
-      });
-      if (!res.ok) throw new Error('mark failed');
-      const payload = await res.json().catch(() => ({}));
-      const readAt = payload.updated?.[0]?.read_at || new Date().toISOString();
-      setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, readAt } : m)));
-      showToast(lang === 'ur' ? 'پیغام پڑھا ہوا نشان زد ہو گیا' : 'Message marked as read');
-      router.refresh();
-    } catch {
-      showToast(lang === 'ur' ? 'پیغام اپ ڈیٹ نہیں ہو سکا' : 'Message could not be updated');
-    } finally {
-      setMarkingId(null);
-    }
-  }
-
   const attendanceStudents = students.filter((s) => s.attendancePct != null);
   const avgAttendance = attendanceStudents.length
     ? Math.round(attendanceStudents.reduce((sum, s) => sum + s.attendancePct, 0) / attendanceStudents.length)
@@ -130,6 +110,7 @@ export default function TeacherClient({ initialProfile, data }) {
     { key: 'marks', icon: 'chart', label: lang === 'ur' ? 'نمبروں کا اندراج' : 'Enter Marks' },
     { key: 'lectures', icon: 'video', label: lang === 'ur' ? 'لیکچرز و مواد' : 'Lectures & Notes' },
     { key: 'messages', icon: 'mail', label: lang === 'ur' ? 'والدین کے پیغامات' : 'Parent Messages' },
+    { key: 'exams', icon: 'clipboard', label: lang === 'ur' ? 'امتحانی ڈیٹ شیٹ' : 'Exam Datesheet' },
     { key: 'attendance', icon: 'checkCircle', externalHref: '/teacher/attendance', label: lang === 'ur' ? 'روزانہ حاضری' : 'Mark Attendance' },
     { key: 'timetable', icon: 'clock', externalHref: '/timetable', label: lang === 'ur' ? 'ٹائم ٹیبل' : 'Timetable' },
     { key: 'settings', icon: 'settings', externalHref: '/profile', label: lang === 'ur' ? 'ترتیبات' : 'Settings' },
@@ -467,6 +448,7 @@ export default function TeacherClient({ initialProfile, data }) {
             ]}
             rows={homework}
           />
+          <HomeworkAttachmentManager homework={homework} />
         </Panel>
       )}
 
@@ -531,39 +513,20 @@ export default function TeacherClient({ initialProfile, data }) {
       {tab === 'messages' && (
         <Panel
           eyebrow={lang === 'ur' ? 'پیغامات' : 'Inbox'}
-          title={lang === 'ur' ? 'والدین کی طرف سے پیغامات' : 'Messages from parents'}
-          action={<Badge tone={messages.some((m) => !m.readAt) ? 'amber' : 'green'}>
-            {messages.filter((m) => !m.readAt).length} {lang === 'ur' ? 'غیر پڑھے' : 'unread'}
-          </Badge>}
+          title={lang === 'ur' ? 'والدین سے گفتگو' : 'Parent Conversations'}
+          action={<Badge tone="purple">{data?.threads?.length || 0} {lang === 'ur' ? 'گفتگو' : 'threads'}</Badge>}
         >
-          <div className="portal-list">
-            {!messages.length && (
-              <p style={{ color: 'var(--muted)', margin: 0 }}>
-                {lang === 'ur' ? 'ابھی والدین کی طرف سے کوئی پیغام نہیں آیا۔' : 'No messages from parents yet.'}
-              </p>
-            )}
-            {messages.map((m) => (
-              <div key={m.id} className="portal-row" style={{ alignItems: 'flex-start' }}>
-                <span className="pr-mark purple" aria-hidden="true">{(m.senderName || 'P').charAt(0)}</span>
-                <div className="pr-body">
-                  <span className="pr-title">{m.senderName || (lang === 'ur' ? 'والدین' : 'Parent')}</span>
-                  <p style={{ margin: '4px 0', color: 'var(--ink)', fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>{m.body}</p>
-                  <span className="pr-meta">{formatDate(m.createdAt, lang)}</span>
-                </div>
-                <div className="pr-action">
-                  {m.readAt ? (
-                    <Badge tone="green">{lang === 'ur' ? 'پڑھا گیا' : 'Read'}</Badge>
-                  ) : (
-                    <Button size="sm" variant="ghost" disabled={markingId === m.id} onClick={() => markMessageRead(m.id)}>
-                      {markingId === m.id
-                        ? (lang === 'ur' ? 'نشان زد ہو رہا ہے…' : 'Marking…')
-                        : (lang === 'ur' ? 'پڑھا ہوا نشان زد کریں' : 'Mark read')}
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+          <MessagingPanel
+            mode="teacher"
+            initialThreads={data?.threads || []}
+            contacts={data?.parentContacts || []}
+          />
+        </Panel>
+      )}
+
+      {tab === 'exams' && (
+        <Panel className="portal-panel">
+          <ExamSchedulePanel initialExams={data?.exams || []} canManage={false} />
         </Panel>
       )}
 

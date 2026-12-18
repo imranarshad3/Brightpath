@@ -6,6 +6,11 @@ import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
 import DashboardLayout from '../../components/DashboardLayout';
 import AdmissionWorkflow from '../../components/AdmissionWorkflow';
+import ExamSchedulePanel from '../../components/ExamSchedulePanel';
+import AnalyticsPanel from '../../components/AnalyticsPanel';
+import BulkCsvPanel from '../../components/BulkCsvPanel';
+import AuditLogPanel from '../../components/AuditLogPanel';
+import DeliveryPanel from '../../components/DeliveryPanel';
 import StatCard from '../../components/StatCard';
 import {
   Badge,
@@ -268,7 +273,11 @@ export default function AdminClient({ initialProfile, data }) {
     { key: 'admissions', icon: 'fileText', label: lang === 'ur' ? 'داخلے' : 'Admissions' },
     { key: 'fees', icon: 'wallet', externalHref: '/fees', label: lang === 'ur' ? 'فیس' : 'Fees' },
     { key: 'attendance', icon: 'checkCircle', externalHref: '/teacher/attendance', label: lang === 'ur' ? 'حاضری' : 'Attendance' },
-    { key: 'exams', icon: 'clipboard', externalHref: '/quiz', label: lang === 'ur' ? 'امتحانات' : 'Exams' },
+    { key: 'exams', icon: 'clipboard', label: lang === 'ur' ? 'امتحانات' : 'Exams' },
+    { key: 'analytics', icon: 'chart', label: lang === 'ur' ? 'تجزیات' : 'Analytics' },
+    { key: 'bulk', icon: 'fileText', label: lang === 'ur' ? 'بلک CSV' : 'Bulk CSV' },
+    { key: 'audit', icon: 'shield', label: lang === 'ur' ? 'آڈٹ لاگ' : 'Audit Log' },
+    { key: 'delivery', icon: 'mail', label: lang === 'ur' ? 'اطلاعات ترسیل' : 'Deliveries' },
     { key: 'reports', icon: 'chart', externalHref: '/results', label: lang === 'ur' ? 'رپورٹس' : 'Reports' },
     { key: 'timetable', icon: 'clock', externalHref: '/timetable', label: lang === 'ur' ? 'ٹائم ٹیبل' : 'Timetable' },
     { key: 'settings', icon: 'settings', externalHref: '/profile', label: lang === 'ur' ? 'ترتیبات' : 'Settings' },
@@ -554,20 +563,33 @@ export default function AdminClient({ initialProfile, data }) {
           )}
 
           {activeTab === 'exams' && (
-            <Card>
-              <div className="card-head">
-                <h3>{lang === 'ur' ? 'امتحانی شیڈول' : 'Examination Schedule'}</h3>
-                <Link href="/quiz" className="btn btn-sm">
-                  {lang === 'ur' ? 'آن لائن کوئز دیکھیں' : 'Open Quiz Module'}
-                </Link>
-              </div>
-              <p style={{ color: 'var(--muted)', margin: 0 }}>
-                {lang === 'ur'
-                  ? 'ابھی کوئی امتحانی شیڈول پورٹل پر شائع نہیں ہوا۔ شیڈول جاری ہونے پر اطلاعات میں دکھایا جائے گا۔'
-                  : 'No examination schedule has been published to the portal yet. Published datesheets appear in Notices.'}
-              </p>
-            </Card>
+            <div className="list-stack" style={{ gap: 20 }}>
+              <ExamSchedulePanel initialExams={data?.exams || []} canManage />
+              <Card>
+                <div className="card-head">
+                  <div>
+                    <h3>{lang === 'ur' ? 'آن لائن کوئز' : 'Online Quizzes'}</h3>
+                    <p style={{ color: 'var(--muted)', margin: 0 }}>
+                      {lang === 'ur' ? 'طلبہ کے لیے کوئز ماڈیول کھولیں۔' : 'Open the student quiz module.'}
+                    </p>
+                  </div>
+                  <Link href="/quiz" className="btn btn-sm">
+                    {lang === 'ur' ? 'آن لائن کوئز دیکھیں' : 'Open Quiz Module'}
+                  </Link>
+                </div>
+              </Card>
+            </div>
           )}
+
+          {activeTab === 'analytics' && <AnalyticsPanel initialAnalytics={data?.analytics || null} />}
+
+          {activeTab === 'bulk' && (
+            <BulkCsvPanel types={['students', 'staff', 'fees', 'attendance', 'results']} />
+          )}
+
+          {activeTab === 'audit' && <AuditLogPanel initialLogs={data?.auditLogs || []} />}
+
+          {activeTab === 'delivery' && <DeliveryPanel initialDeliveries={data?.deliveries || []} />}
 
           {activeTab === 'reports' && (
             <Card>

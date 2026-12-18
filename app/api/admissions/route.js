@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentProfile } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,6 +62,15 @@ export async function POST(request) {
       .single();
 
     if (error) throw error;
+    await logAudit({
+      profile: null,
+      action: 'admission.submitted',
+      entityType: 'admission',
+      entityId: data.id,
+      summary: `New admission application for ${section}`,
+      metadata: { section },
+      request,
+    });
     return NextResponse.json({ application: data }, { status: 201 });
   } catch (err) {
     console.error('POST /api/admissions', err);

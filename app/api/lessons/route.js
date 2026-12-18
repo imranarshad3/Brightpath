@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentProfile, sectionKey } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,6 +79,16 @@ export async function POST(request) {
       .from('courses')
       .update({ lessons_count: (count || 0) + 1 })
       .eq('id', course.id);
+
+    await logAudit({
+      profile,
+      action: 'lesson.created',
+      entityType: 'lesson',
+      entityId: data.id,
+      summary: `Published lesson ${title}`,
+      metadata: { section, subject },
+      request,
+    });
 
     return NextResponse.json({ lesson: data }, { status: 201 });
   } catch (err) {

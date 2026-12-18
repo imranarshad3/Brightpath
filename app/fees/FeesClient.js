@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
@@ -17,6 +17,116 @@ export default function FeesClient({ initialFees = [] }) {
   const [payInvoice, setPayInvoice] = useState(null);
   const [receiptInvoice, setReceiptInvoice] = useState(null);
   const [method, setMethod] = useState('JazzCash');
+  const [onlineConfig, setOnlineConfig] = useState(null);
+  const [onlineBusy, setOnlineBusy] = useState(false);
+  const [onlineNote, setOnlineNote] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/fees/checkout', { cache: 'no-store' });
+        if (!res.ok) throw new Error('config_failed');
+        const payload = await res.json();
+        if (!cancelled) {
+          setOnlineConfig({
+            configured: Boolean(payload.configured),
+            provider: payload.provider || 'stripe',
+          });
+        }
+      } catch {
+        if (!cancelled) setOnlineConfig({ configured: false, provider: 'stripe', unavailable: true });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const paymentState = params.get('payment');
+    const sessionId = params.get('session_id');
+    if (paymentState === 'cancelled') {
+      setOnlineNote(
+        lang === 'ur'
+          ? 'آن لائن ادائیگی منسوخ کر دی گئی۔ چالان ابھی واجب الادا ہے۔'
+          : 'Online checkout was cancelled. The invoice is still unpaid.'
+      );
+      router.replace('/fees');
+      return;
+    }
+    if (paymentState === 'success' && sessionId) {
+      setOnlineBusy(true);
+      (async () => {
+        try {
+          const res = await fetch('/api/fees/checkout/confirm', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessionId }),
+          });
+          const payload = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(payload.error || 'confirm_failed');
+          if (payload.status === 'Completed') {
+            showToast(lang === 'ur' ? 'آن لائن ادائیگی کی تصدیق ہو گئی' : 'Online payment confirmed and receipt recorded');
+            router.refresh();
+          } else {
+            setOnlineNote(
+              lang === 'ur'
+                ? `ادائیگی کی تصدیق ابھی مکمل نہیں (${payload.status || 'Pending'})۔`
+                : `Payment confirmation is still ${payload.status || 'Pending'}.`
+            );
+          }
+        } catch {
+          setOnlineNote(
+            lang === 'ur'
+              ? 'آن لائن ادائیگی کی تصدیق نہیں ہو سکی۔ دوبارہ کوشش کریں یا اسکول دفتر سے رابطہ کریں۔'
+              : 'Online payment could not be confirmed. Try again or contact the school office.'
+          );
+        } finally {
+          setOnlineBusy(false);
+          router.replace('/fees');
+        }
+      })();
+    }
+    // Run once on redirect return; lang is used only for toast text.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function startOnlineCheckout(invoice) {
+    setOnlineBusy(true);
+    setOnlineNote('');
+    try {
+      const res = await fetch('/api/fees/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invoiceId: invoice.id }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (res.status === 503 || payload.error === 'gateway_not_configured') {
+        setOnlineConfig({ configured: false, provider: 'stripe' });
+        setOnlineNote(
+          lang === 'ur'
+            ? 'آن لائن کارڈ گیٹ وے اس ڈیپلائمنٹ پر فعال نہیں۔'
+            : 'Online card payments are not enabled on this deployment.'
+        );
+        return;
+      }
+      if (!res.ok || !payload.checkoutUrl) {
+        throw new Error(payload.error || 'checkout_failed');
+      }
+      window.location.assign(payload.checkoutUrl);
+    } catch {
+      setOnlineNote(
+        lang === 'ur'
+          ? 'آن لائن چیک آؤٹ شروع نہیں ہو سکا۔'
+          : 'Online checkout could not be started.'
+      );
+    } finally {
+      setOnlineBusy(false);
+    }
+  }
 
   async function recordFeePayment(id, paymentMethod) {
     const res = await fetch('/api/fees/pay', {
@@ -170,6 +280,12 @@ export default function FeesClient({ initialFees = [] }) {
         />
       </div>
 
+      {onlineNote && (
+        <p className="alert amber" role="status" style={{ marginBottom: 16 }}>
+          {onlineNote}
+        </p>
+      )}
+
       <Card style={{ marginBottom: 24 }}>
         <div className="toolbar">
           <SearchBar
@@ -221,10 +337,28 @@ export default function FeesClient({ initialFees = [] }) {
               </div>
             </div>
             <p style={{ color: 'var(--muted)', fontSize: '0.85rem', marginBottom: 12 }}>
-              {lang === 'ur'
-                ? 'یہ اندراج فیس کو اسکول لیجر میں درج کرتا ہے؛ یہاں کوئی آن لائن پیمنٹ گیٹ وے منسلک نہیں۔'
-                : 'This records the payment in the school ledger. No online payment gateway is connected here.'}
+              {onlineConfig?.configured
+                ? (lang === 'ur'
+                    ? 'آن لائن کارڈ ادائیگی دستیاب ہے۔ تصدیق Stripe کے محفوظ چیک آؤٹ کے بعد ہی لیجر میں درج ہوگی۔'
+                    : 'Online card payment is available and settles only after Stripe verifies the checkout session. Desk entries below record payments already collected at school.')
+                : (lang === 'ur'
+                    ? 'یہ اندراج اسکول لیجر میں ادائیگی درج کرتا ہے۔ آن لائن کارڈ گیٹ وے اس ڈیپلائمنٹ پر ترتیب نہیں دیا گیا۔'
+                    : 'This records a payment in the school ledger. The online card gateway is not configured on this deployment.')}
             </p>
+            {onlineConfig?.configured && (
+              <div style={{ marginBottom: 14 }}>
+                <Button
+                  variant="green"
+                  onClick={() => startOnlineCheckout(payInvoice)}
+                  disabled={onlineBusy}
+                >
+                  <Icon name="wallet" size={16} />
+                  {onlineBusy
+                    ? (lang === 'ur' ? 'چیک آؤٹ شروع ہو رہا ہے…' : 'Starting checkout…')
+                    : (lang === 'ur' ? 'آن لائن کارڈ سے ادا کریں' : 'Pay Online by Card')}
+                </Button>
+              </div>
+            )}
             <FormField label={lang === 'ur' ? 'ادائیگی کا طریقہ' : 'Payment Method'} htmlFor="pay-method">
               <Select id="pay-method" value={method} onChange={(e) => setMethod(e.target.value)}>
                 <option value="JazzCash">{lang === 'ur' ? 'جاز کیش' : 'JazzCash'}</option>

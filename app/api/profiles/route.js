@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentProfile, sectionKey } from '@/lib/auth';
 import { canCreateRole, canManageProfiles } from '@/lib/permissions';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,6 +65,16 @@ export async function POST(request) {
         guardian = parent.full_name;
       }
     }
+
+    await logAudit({
+      profile,
+      action: 'profile.created',
+      entityType: 'profile',
+      entityId: data.id,
+      summary: `Created ${role} profile for ${name}`,
+      metadata: { role, section: insert.section, className: insert.class_name },
+      request,
+    });
 
     return NextResponse.json({ profile: data, guardian }, { status: 201 });
   } catch (err) {

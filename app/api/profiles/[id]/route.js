@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentProfile, sectionKey } from '@/lib/auth';
 import { canManageProfiles } from '@/lib/permissions';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +40,15 @@ export async function PATCH(request, { params }) {
       .select()
       .single();
     if (error) throw error;
+    await logAudit({
+      profile: guard.profile,
+      action: 'profile.updated',
+      entityType: 'profile',
+      entityId: id,
+      summary: `Updated profile ${data.full_name || id}`,
+      metadata: { fields: Object.keys(patch).filter((k) => k !== 'updated_at') },
+      request,
+    });
     return NextResponse.json({ profile: data });
   } catch (err) {
     console.error('PATCH /api/profiles/[id]', err);
@@ -46,7 +56,7 @@ export async function PATCH(request, { params }) {
   }
 }
 
-export async function DELETE(_request, { params }) {
+export async function DELETE(request, { params }) {
   try {
     const guard = await adminOnly();
     if (guard.error) return guard.error;
@@ -58,6 +68,14 @@ export async function DELETE(_request, { params }) {
 
     const { error } = await supabaseAdmin().from('profiles').delete().eq('id', id);
     if (error) throw error;
+    await logAudit({
+      profile: guard.profile,
+      action: 'profile.deleted',
+      entityType: 'profile',
+      entityId: id,
+      summary: `Deleted profile ${id}`,
+      request,
+    });
     return NextResponse.json({ deleted: true });
   } catch (err) {
     console.error('DELETE /api/profiles/[id]', err);

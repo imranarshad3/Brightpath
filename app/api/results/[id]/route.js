@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentProfile } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,6 +81,16 @@ export async function PATCH(request, { params }) {
       .select()
       .single();
     if (error) throw error;
+
+    await logAudit({
+      profile,
+      action: 'result.updated',
+      entityType: 'result',
+      entityId: data.id,
+      summary: `Updated result ${id} to ${marks}/${total} (${data.grade})`,
+      metadata: { marks, total, grade: data.grade },
+      request,
+    });
 
     return NextResponse.json({ result: data });
   } catch (err) {

@@ -16,6 +16,9 @@ import {
   Table,
   Textarea,
 } from '../../components/ui';
+import ExamSchedulePanel from '../../components/ExamSchedulePanel';
+import MessagingPanel from '../../components/MessagingPanel';
+import { AttachmentLinks } from '../../components/HomeworkAttachments';
 import { useProfile } from '../../lib/useProfile';
 import { formatDate, formatMonth, formatMoney, statusLabel, sectionLabel, termLabel } from '@/lib/format';
 
@@ -67,6 +70,8 @@ export default function ParentClient({ initialProfile, data }) {
     { key: 'overview', icon: 'home', label: ur ? 'والدین ڈیش بورڈ' : 'Parent Home' },
     { key: 'academics', icon: 'chart', label: ur ? 'نتائج اور حاضری' : 'Progress & Marks' },
     { key: 'fees', icon: 'wallet', label: ur ? 'فیس و چالان' : 'Fees & Challans' },
+    { key: 'exams', icon: 'clipboard', label: ur ? 'امتحانی ڈیٹ شیٹ' : 'Exam Datesheet' },
+    { key: 'messages', icon: 'mail', label: ur ? 'پیغامات' : 'Messages' },
     { key: 'notices', icon: 'bell', label: ur ? 'اسکول اعلانات' : 'School Notices' },
     { key: 'settings', icon: 'settings', externalHref: '/profile', label: ur ? 'ترتیبات' : 'Settings' },
   ];
@@ -337,7 +342,20 @@ export default function ParentClient({ initialProfile, data }) {
                     mark={hw.subject.charAt(0)}
                     markTone={hw.status === 'Submitted' ? 'green' : 'gold'}
                     title={`${hw.subject} · ${tr(hw.title)}`}
-                    meta={<span>{ur ? 'آخری تاریخ' : 'Due'} {formatDate(hw.dueDate || hw.due, lang)}</span>}
+                    meta={
+                      <>
+                        <span>{ur ? 'آخری تاریخ' : 'Due'} {formatDate(hw.dueDate || hw.due, lang)}</span>
+                        <AttachmentLinks
+                          compact
+                          attachments={[
+                            ...(hw.attachments || []),
+                            ...(hw.submissionFile
+                              ? [{ id: 'submission', fileName: hw.submissionFile.fileName, downloadUrl: hw.submissionFile.downloadUrl }]
+                              : []),
+                          ]}
+                        />
+                      </>
+                    }
                     action={
                       <Badge tone={hw.status === 'Submitted' ? 'green' : 'amber'}>{statusLabel(hw.status, lang)}</Badge>
                     }
@@ -399,6 +417,22 @@ export default function ParentClient({ initialProfile, data }) {
             </Panel>
           </div>
         </div>
+      )}
+
+      {tab === 'exams' && (
+        <ExamSchedulePanel
+          initialExams={data?.exams || []}
+          canManage={false}
+          heading={ur ? 'امتحانی شیڈول اور ڈیٹ شیٹ' : 'Examination Datesheet'}
+        />
+      )}
+
+      {tab === 'messages' && (
+        <MessagingPanel
+          mode="parent"
+          initialThreads={data?.threads || []}
+          children={children}
+        />
       )}
 
       {tab === 'academics' && (

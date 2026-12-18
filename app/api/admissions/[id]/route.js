@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentProfile } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +43,15 @@ export async function PATCH(request, { params }) {
     if (!data) {
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
+    await logAudit({
+      profile,
+      action: 'admission.reviewed',
+      entityType: 'admission',
+      entityId: data.id,
+      summary: `Admission moved to ${status}`,
+      metadata: { status },
+      request,
+    });
     return NextResponse.json({ admission: data });
   } catch (err) {
     console.error('PATCH /api/admissions/[id]', err);

@@ -5,15 +5,17 @@ import { useApp } from '../../../components/AppProvider';
 import Icon from '../../../components/Icons';
 import { BadgeIllustration, ProgramKid } from '../../../components/Illustrations';
 import DashboardLayout from '../../../components/DashboardLayout';
-import { Badge, Button, Card, ProgressBar } from '../../../components/ui';
+import { Badge, Card, ProgressBar } from '../../../components/ui';
+import StudentHomeworkWork from '../../../components/StudentHomeworkWork';
+import ExamSchedulePanel from '../../../components/ExamSchedulePanel';
+import { AttachmentLinks } from '../../../components/HomeworkAttachments';
 import { useProfile } from '../../../lib/useProfile';
 import { formatDate } from '@/lib/format';
 
 export default function PrimaryStudentClient({ initialProfile, data }) {
-  const { lang, tr, showToast } = useApp();
+  const { lang, tr } = useApp();
   const { profile } = useProfile(initialProfile);
-  const [quests, setQuests] = useState(data?.homework || []);
-  const [syncing, setSyncing] = useState(null);
+  const quests = data?.homework || [];
 
   const displayName = profile?.full_name || (lang === 'ur' ? 'طالب علم' : 'Student');
   const displayClass = profile?.class_name
@@ -42,37 +44,6 @@ export default function PrimaryStudentClient({ initialProfile, data }) {
       pct: Math.round(values.reduce((a, b) => a + b, 0) / values.length),
     }));
   })();
-
-  async function toggleQuest(q) {
-    const done = q.status === 'Submitted';
-
-    setSyncing(q.id);
-    try {
-      const res = await fetch(`/api/homework/${q.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: done ? 'Pending' : 'Submitted' }),
-      });
-      if (!res.ok) throw new Error('request failed');
-      const payload = await res.json().catch(() => ({}));
-      const nextStatus = done ? 'Pending' : 'Submitted';
-      const earned = Number(payload.submission?.stars ?? (nextStatus === 'Submitted' ? 20 : 0)) || 0;
-      setQuests((rows) =>
-        rows.map((row) =>
-          row.id === q.id ? { ...row, status: nextStatus, stars: earned } : row
-        )
-      );
-      showToast(
-        !done
-          ? lang === 'ur' ? `شاباش! آپ نے ${earned} ستارے جیتے!` : `Awesome job! You earned +${earned} stars!`
-          : lang === 'ur' ? 'کام دوبارہ فعال ہو گیا' : 'Task marked active again'
-      );
-    } catch {
-      showToast(lang === 'ur' ? 'محفوظ نہیں ہو سکا، دوبارہ کوشش کریں' : 'Could not save. Please try again.');
-    } finally {
-      setSyncing(null);
-    }
-  }
 
   return (
     <DashboardLayout profile={profile} who={displayName} className="student-home">
@@ -143,40 +114,7 @@ export default function PrimaryStudentClient({ initialProfile, data }) {
                 <h3>{lang === 'ur' ? 'آج کے مزے دار کام (Quests)' : "Today's Learning Quests"}</h3>
                 <Badge tone="purple">{pendingCount} {lang === 'ur' ? 'باقی' : 'pending'}</Badge>
               </div>
-              <div className="list-stack">
-                {!myQuests.length && (
-                  <p style={{ color: 'var(--muted)', margin: 0 }}>
-                    {lang === 'ur' ? 'ابھی آپ کی جماعت کے لیے کوئی ہوم ورک تفویض نہیں ہوا۔' : 'No homework has been assigned to your section yet.'}
-                  </p>
-                )}
-                {myQuests.map((q) => {
-                  const done = q.status === 'Submitted';
-                  return (
-                    <div key={q.id} className="row-item">
-                      <span className="quest-mark" aria-hidden="true">
-                        {q.subject.charAt(0)}
-                      </span>
-                      <div>
-                        <strong>
-                          {q.subject}: {tr(q.title)}
-                        </strong>
-                        <small>{lang === 'ur' ? 'آخری تاریخ: ' : 'Due: '}{formatDate(q.dueDate || q.due, lang)}</small>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant={done ? 'green' : 'primary'}
-                        disabled={syncing === q.id}
-                        onClick={() => toggleQuest(q)}
-                      >
-                        <Icon name="star" size={14} />
-                        {done
-                          ? lang === 'ur' ? 'مکمل!' : 'Done!'
-                          : lang === 'ur' ? 'مکمل کریں' : 'Claim Star'}
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
+              <StudentHomeworkWork items={myQuests} />
             </Card>
 
             <Card>
@@ -211,6 +149,10 @@ export default function PrimaryStudentClient({ initialProfile, data }) {
                 </div>
               </div>
             </Card>
+          </div>
+
+          <div style={{ marginTop: 20 }}>
+            <ExamSchedulePanel initialExams={data?.exams || []} canManage={false} />
           </div>
     </DashboardLayout>
   );

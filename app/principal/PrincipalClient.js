@@ -7,6 +7,10 @@ import DashboardLayout from '../../components/DashboardLayout';
 import Icon from '../../components/Icons';
 import StatCard from '../../components/StatCard';
 import NoticesCard from '../../components/NoticesCard';
+import ExamSchedulePanel from '../../components/ExamSchedulePanel';
+import AnalyticsPanel from '../../components/AnalyticsPanel';
+import AuditLogPanel from '../../components/AuditLogPanel';
+import DeliveryPanel from '../../components/DeliveryPanel';
 import { useProfile } from '../../lib/useProfile';
 import { formatDate, sectionLabel, sectionShortLabel, statusLabel } from '@/lib/format';
 
@@ -70,7 +74,11 @@ export default function PrincipalClient({ initialProfile, data }) {
     { key: 'attendance', icon: 'checkCircle', label: lang === 'ur' ? 'حاضری نگرانی' : 'Attendance Monitor' },
     { key: 'academics', icon: 'chart', label: lang === 'ur' ? 'تعلیمی کارکردگی' : 'Academic Results' },
     { key: 'teachers', icon: 'gradCap', label: lang === 'ur' ? 'اساتذہ نگرانی' : 'Faculty Supervision' },
+    { key: 'exams', icon: 'clipboard', label: lang === 'ur' ? 'امتحانی ڈیٹ شیٹ' : 'Exam Datesheet' },
+    { key: 'analytics', icon: 'chart', label: lang === 'ur' ? 'تجزیات' : 'Analytics' },
     { key: 'notices', icon: 'bell', label: lang === 'ur' ? 'اعلانات شائع کریں' : 'Publish Notices' },
+    { key: 'audit', icon: 'shield', label: lang === 'ur' ? 'آڈٹ لاگ' : 'Audit Log' },
+    { key: 'deliveries', icon: 'mail', label: lang === 'ur' ? 'اطلاعات ترسیل' : 'Deliveries' },
     { key: 'settings', icon: 'settings', externalHref: '/profile', label: lang === 'ur' ? 'ترتیبات' : 'Settings' },
   ];
 
@@ -218,14 +226,43 @@ export default function PrincipalClient({ initialProfile, data }) {
 
           <Card>
             <h3 style={{ marginBottom: 14 }}>{lang === 'ur' ? 'امتحانی شیڈول' : 'Examination Schedule'}</h3>
-            <p style={{ color: 'var(--muted)', margin: '0 0 12px' }}>
-              {lang === 'ur'
-                ? 'امتحانی ڈیٹ شیٹ جاری ہونے پر اطلاعات میں شائع کی جائے گی۔'
-                : 'Exam datesheets are published through Notices when the school releases them.'}
-            </p>
-            <Link href="/notices" className="btn btn-ghost btn-sm">
-              {lang === 'ur' ? 'اعلانات دیکھیں' : 'View Notices'}
-            </Link>
+            {(data?.exams || []).length ? (
+              <div className="list-stack">
+                {(data.exams || []).slice(0, 4).map((exam) => (
+                  <div key={exam.id} className="row-item">
+                    <div>
+                      <strong>
+                        {lang === 'ur'
+                          ? exam.examName?.ur || exam.examName?.en
+                          : exam.examName?.en || exam.examName?.ur}
+                      </strong>
+                      <small>
+                        {formatDate(exam.examDate, lang)} ·{' '}
+                        {lang === 'ur'
+                          ? exam.subject?.ur || exam.subject?.en
+                          : exam.subject?.en || exam.subject?.ur}
+                        {exam.startTime ? ` · ${exam.startTime}` : ''}
+                      </small>
+                    </div>
+                    <Badge tone="purple">{exam.section}</Badge>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p style={{ color: 'var(--muted)', margin: '0 0 12px' }}>
+                {lang === 'ur'
+                  ? 'ابھی کوئی امتحانی ڈیٹ شیٹ شائع نہیں ہوئی۔'
+                  : 'No examination datesheet has been published yet.'}
+              </p>
+            )}
+            <div className="actions-row" style={{ marginTop: 12 }}>
+              <Button size="sm" onClick={() => setTab('exams')}>
+                {lang === 'ur' ? 'ڈیٹ شیٹ کھولیں' : 'Open Datesheet'}
+              </Button>
+              <Link href="/notices" className="btn btn-ghost btn-sm">
+                {lang === 'ur' ? 'اعلانات دیکھیں' : 'View Notices'}
+              </Link>
+            </div>
           </Card>
         </div>
       )}
@@ -328,6 +365,16 @@ export default function PrincipalClient({ initialProfile, data }) {
           </div>
         </Card>
       )}
+
+      {tab === 'exams' && (
+        <ExamSchedulePanel initialExams={data?.exams || []} canManage />
+      )}
+
+      {tab === 'analytics' && <AnalyticsPanel initialAnalytics={data?.analytics || null} />}
+
+      {tab === 'audit' && <AuditLogPanel initialLogs={data?.auditLogs || []} />}
+
+      {tab === 'deliveries' && <DeliveryPanel initialDeliveries={data?.deliveries || []} />}
 
       <Modal
         open={noticeModal}

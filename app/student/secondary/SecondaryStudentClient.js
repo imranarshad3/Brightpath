@@ -7,8 +7,12 @@ import Icon from '../../../components/Icons';
 import { ProgramKid } from '../../../components/Illustrations';
 import DashboardLayout from '../../../components/DashboardLayout';
 import { Badge, BarChart, Button, Card, Modal, ProgressRing, Table, Tabs } from '../../../components/ui';
+import ExamSchedulePanel from '../../../components/ExamSchedulePanel';
+import { AttachmentLinks } from '../../../components/HomeworkAttachments';
 import { useProfile } from '../../../lib/useProfile';
 import { formatDate, statusLabel, termLabel } from '@/lib/format';
+import StudentHomeworkWork from '../../../components/StudentHomeworkWork';
+import ExamSchedulePanel from '../../../components/ExamSchedulePanel';
 
 const QUICK = [
   { href: '/courses', icon: 'video', en: 'Live Lectures', sub: 'Join Now', ur: 'لائیو لیکچرز', subUr: 'ابھی شامل ہوں' },
@@ -25,23 +29,9 @@ export default function SecondaryStudentClient({ initialProfile, data }) {
   const lectures = data?.lectures || EMPTY;
   const results = data?.results || EMPTY;
   const notices = data?.notices || EMPTY;
+  const exams = data?.exams || EMPTY;
   const { profile } = useProfile(initialProfile);
-  const [quests, setQuests] = useState(homework);
 
-  async function toggleHomeworkStatus(id) {
-    const row = quests.find((h) => h.id === id);
-    const next = row?.status === 'Submitted' ? 'Pending' : 'Submitted';
-    const res = await fetch(`/api/homework/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: next }),
-    });
-    if (!res.ok) throw new Error('submit failed');
-    const payload = await res.json().catch(() => ({}));
-    const earned = next === 'Submitted' ? Number(payload.submission?.stars ?? 0) || 0 : 0;
-    setQuests((rows) => rows.map((r) => (r.id === id ? { ...r, status: next, stars: earned } : r)));
-    router.refresh();
-  }
   const [tab, setTab] = useState('analytics');
   const [activeLecture, setActiveLecture] = useState(null);
 
@@ -51,7 +41,7 @@ export default function SecondaryStudentClient({ initialProfile, data }) {
     : (lang === 'ur' ? 'سیکنڈری سیکشن (جماعت 9–10)' : 'Secondary (Class 9–10)');
   const firstName = displayName.split(' ')[0];
 
-  const myHomework = quests.filter((h) => h.section === 'Secondary');
+  const myHomework = homework.filter((h) => h.section === 'Secondary');
   const myLectures = lectures.filter((l) => l.level === 'Secondary');
   const myResults = results.filter((r) => r.section === 'Secondary');
   const shortLabel = { Physics: 'Physics', Chemistry: 'Chem', Mathematics: 'Math', 'Computer Science': 'Comp Sci' };
@@ -278,78 +268,44 @@ export default function SecondaryStudentClient({ initialProfile, data }) {
               <h3 style={{ marginBottom: 14 }}>
                 {lang === 'ur' ? 'لیب اور تحریری اسائنمنٹس' : 'Assignments & Lab Reports'}
               </h3>
-              <div className="list-stack">
-                {!myHomework.length && (
-                  <p style={{ color: 'var(--muted)', margin: 0 }}>
-                    {lang === 'ur' ? 'ابھی کوئی اسائنمنٹ تفویض نہیں ہوا۔' : 'No assignments have been assigned yet.'}
-                  </p>
-                )}
-                {myHomework.map((hw) => {
-                  const done = hw.status === 'Submitted';
-                  return (
-                    <div key={hw.id} className="row-item">
-                      <div>
-                        <strong>
-                          {hw.subject}: {tr(hw.title)}
-                        </strong>
-                        <small>{lang === 'ur' ? 'آخری تاریخ' : 'Due'}: {formatDate(hw.dueDate || hw.due, lang)}</small>
-                      </div>
-                      <div className="actions-row">
-                        <Badge tone={done ? 'green' : 'amber'}>{statusLabel(hw.status, lang)}</Badge>
-                        <Button
-                          size="sm"
-                          variant={done ? 'ghost' : 'primary'}
-                          onClick={async () => {
-                            try {
-                              await toggleHomeworkStatus(hw.id);
-                              showToast(
-                                !done
-                                  ? (lang === 'ur' ? 'اسائنمنٹ جمع کر دی گئی' : 'Assignment submitted')
-                                  : (lang === 'ur' ? 'واپس زیرِ التوا کر دیا گیا' : 'Marked back as Pending')
-                              );
-                            } catch {
-                              showToast(lang === 'ur' ? 'اسائنمنٹ اپ ڈیٹ نہیں ہو سکی' : 'Could not update homework');
-                            }
-                          }}
-                        >
-                          {done ? (lang === 'ur' ? 'جمع شدہ' : 'Submitted') : (lang === 'ur' ? 'اپلوڈ اور جمع کرائیں' : 'Upload & Submit')}
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <StudentHomeworkWork
+                items={myHomework}
+                emptyLabel={lang === 'ur' ? 'ابھی کوئی اسائنمنٹ تفویض نہیں ہوا۔' : 'No assignments have been assigned yet.'}
+              />
             </Card>
           )}
 
           {tab === 'exams' && (
-            <Card>
-              <div className="card-head">
-                <h3>{lang === 'ur' ? 'امتحانی اطلاعات' : 'Exam Notices'}</h3>
-                <Link href="/quiz" className="btn btn-sm">{lang === 'ur' ? 'کوئز کھیلیں' : 'Take a Quiz'}</Link>
-              </div>
-              <div className="list-stack">
-                {!notices.length && (
-                  <p style={{ color: 'var(--muted)', margin: 0 }}>
-                    {lang === 'ur'
-                      ? 'ابھی کوئی امتحانی ڈیٹ شیٹ یا اطلاعات شائع نہیں ہوئیں۔'
-                      : 'No exam datesheet or notices have been published yet.'}
-                  </p>
-                )}
-                {notices.map((n) => (
-                  <div key={n.id} className="row-item">
-                    <div>
-                      <strong>{tr(n.title)}</strong>
-                      <small>{tr(n.body)}</small>
+            <div className="list-stack">
+              <ExamSchedulePanel initialExams={exams} />
+              <Card>
+                <div className="card-head">
+                  <h3>{lang === 'ur' ? 'امتحانی اطلاعات' : 'Exam Notices'}</h3>
+                  <Link href="/quiz" className="btn btn-sm">{lang === 'ur' ? 'کوئز کھیلیں' : 'Take a Quiz'}</Link>
+                </div>
+                <div className="list-stack">
+                  {!notices.length && (
+                    <p style={{ color: 'var(--muted)', margin: 0 }}>
+                      {lang === 'ur'
+                        ? 'ابھی کوئی امتحانی اطلاع شائع نہیں ہوئی۔'
+                        : 'No exam notices have been published yet.'}
+                    </p>
+                  )}
+                  {notices.map((n) => (
+                    <div key={n.id} className="row-item">
+                      <div>
+                        <strong>{tr(n.title)}</strong>
+                        <small>{tr(n.body)}</small>
+                      </div>
+                      <div style={{ textAlign: 'end' }}>
+                        <Badge tone="purple">{tr(n.categoryLabel)}</Badge>
+                        <small style={{ display: 'block', marginTop: 4 }}>{formatDate(n.publishedAt || n.date, lang)}</small>
+                      </div>
                     </div>
-                    <div style={{ textAlign: 'end' }}>
-                      <Badge tone="purple">{tr(n.categoryLabel)}</Badge>
-                      <small style={{ display: 'block', marginTop: 4 }}>{formatDate(n.publishedAt || n.date, lang)}</small>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
+                  ))}
+                </div>
+              </Card>
+            </div>
           )}
 
       <Modal

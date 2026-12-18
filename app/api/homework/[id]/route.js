@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentProfile, sectionLabel } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,6 +50,16 @@ export async function PATCH(request, { params }) {
       .single();
 
     if (error) throw error;
+
+    await logAudit({
+      profile,
+      action: 'homework.status_updated',
+      entityType: 'homework',
+      entityId: id,
+      summary: `Homework ${id} marked ${status}`,
+      metadata: { status },
+      request,
+    });
 
     return NextResponse.json({ submission: data });
   } catch (err) {

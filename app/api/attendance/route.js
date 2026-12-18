@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentProfile } from '@/lib/auth';
 import { canMarkAttendance } from '@/lib/permissions';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,6 +55,15 @@ export async function POST(request) {
       .from('attendance')
       .upsert(rows, { onConflict: 'student_id,date' });
     if (error) throw error;
+
+    await logAudit({
+      profile,
+      action: 'attendance.saved',
+      entityType: 'attendance',
+      summary: `Saved attendance for ${rows.length} student(s) on ${date}`,
+      metadata: { date, count: rows.length },
+      request,
+    });
 
     return NextResponse.json({ saved: rows.length, date });
   } catch (err) {

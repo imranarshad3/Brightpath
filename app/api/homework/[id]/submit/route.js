@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentProfile, sectionLabel } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -116,6 +117,16 @@ export async function POST(request, { params }) {
       body_ur: 'آپ کا ہوم ورک جمع کرا دیا گیا ہے۔',
       type: 'success',
       related_id: String(id),
+    });
+
+    await logAudit({
+      profile,
+      action: 'homework.submitted',
+      entityType: 'homework',
+      entityId: id,
+      summary: `Homework ${id} submitted${filePath ? ' with attachment' : ''}`,
+      metadata: { fileUploaded: Boolean(filePath), fileName: fileName || null },
+      request,
     });
 
     return NextResponse.json({ submission: data, fileUploaded: !!filePath }, { status: 201 });

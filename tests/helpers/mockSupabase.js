@@ -65,8 +65,58 @@ export function createMockSupabase(initialTables = {}, options = {}) {
         state.filters.push({ type: 'eq', col, val });
         return builder;
       },
+      neq(col, val) {
+        state.filters.push({ type: 'neq', col, val });
+        return builder;
+      },
       in(col, vals) {
         state.filters.push({ type: 'in', col, vals });
+        return builder;
+      },
+      is(col, val) {
+        state.filters.push({ type: 'is', col, val });
+        return builder;
+      },
+      gte(col, val) {
+        state.filters.push({ type: 'gte', col, val });
+        return builder;
+      },
+      lte(col, val) {
+        state.filters.push({ type: 'lte', col, val });
+        return builder;
+      },
+      gt(col, val) {
+        state.filters.push({ type: 'gt', col, val });
+        return builder;
+      },
+      lt(col, val) {
+        state.filters.push({ type: 'lt', col, val });
+        return builder;
+      },
+      like(col, pattern) {
+        state.filters.push({ type: 'like', col, pattern, caseInsensitive: false });
+        return builder;
+      },
+      ilike(col, pattern) {
+        state.filters.push({ type: 'like', col, pattern, caseInsensitive: true });
+        return builder;
+      },
+      or(expression) {
+        const clauses = String(expression || '')
+          .split(',')
+          .map((part) => part.trim())
+          .filter(Boolean)
+          .map((part) => {
+            const match = part.match(/^([^.]+)\.([^.]+)\.(.*)$/);
+            if (!match) return null;
+            return { col: match[1], op: match[2], val: match[3] };
+          })
+          .filter(Boolean);
+        state.filters.push({ type: 'or', clauses });
+        return builder;
+      },
+      range(from, to) {
+        state.range = { from, to };
         return builder;
       },
       order(col, opts = {}) {
@@ -104,12 +154,54 @@ export function createMockSupabase(initialTables = {}, options = {}) {
       }
 
       const rows = ensureTable(tableName);
-      const matchesFilters = (row) =>
-        state.filters.every((f) => {
-          if (f.type === 'eq') return row[f.col] === f.val;
-          if (f.type === 'in') return Array.isArray(f.vals) && f.vals.includes(row[f.col]);
-          return true;
-        });
+      const matchesOne = (row, f, col, op, val) => {
+        const actual = row[col];
+        switch (op) {
+          case 'eq':
+            return actual === val;
+          case 'neq':
+            return actual !== val;
+          case 'in':
+            return Array.isArray(val) && val.includes(actual);
+          case 'is':
+            return val === null ? actual === null || actual === undefined : actual === val;
+          case 'gte':
+            return actual != null && String(actual) >= String(val);
+          case 'lte':
+            return actual != null && String(actual) <= String(val);
+          case 'gt':
+            return actual != null && String(actual) > String(val);
+          case 'lt':
+            return actual != null && String(actual) < String(val);
+          case 'like': {
+            const text = String(actual ?? '');
+            const pattern = String(val ?? '')
+              .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+              .replace(/%/g, '.*')
+              .replace(/_/g, '.');
+            return new RegExp(`^${pattern}$`, f.caseInsensitive ? 'i' : '').test(text);
+          }
+          default:
+            return false;
+        }
+      };
+      const matchesOneFilter = (row, f) => {
+        if (f.type === 'or') {
+          return f.clauses.some((c) => {
+            if (c.op === 'is' && c.val === 'null') return row[c.col] == null;
+            if (c.op === 'in') {
+              const list = c.val.replace(/^\(|\)$/g, '').split(',').map((v) => v.replace(/^"|"$/g, ''));
+              return matchesOne(row, f, c.col, 'in', list);
+            }
+            return matchesOne(row, f, c.col, c.op, c.val);
+          });
+        }
+        if (f.type === 'eq') return row[f.col] === f.val;
+        if (f.type === 'in') return Array.isArray(f.vals) && f.vals.includes(row[f.col]);
+        if (f.type === 'is') return f.val === null ? row[f.col] == null : row[f.col] === f.val;
+        return matchesOne(row, f, f.col, f.type, f.val);
+      };
+      const matchesFilters = (row) => state.filters.every((f) => matchesOneFilter(row, f));
 
       let resultData = null;
 
@@ -249,6 +341,11 @@ export function createMockSupabase(initialTables = {}, options = {}) {
             data: { signedUrl: `https://storage.mock/${bucket}/${filePath}?ttl=${expiresIn}` },
             error: null,
           };
+        },
+        async remove(filePaths) {
+          if (errors.storageRemove) return { data: null, error: errors.storageRemove };
+          const list = Array.isArray(filePaths) ? filePaths : [filePaths];
+          return { data: list.map((path) => ({ name: path })), error: null };
         },
       }),
     },

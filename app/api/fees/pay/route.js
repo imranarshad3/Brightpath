@@ -2,9 +2,16 @@ import { NextResponse } from 'next/server';
 import { getCurrentProfile } from '@/lib/auth';
 import { canSettleInvoice } from '@/lib/permissions';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { settleFeeInvoice } from '@/lib/fees/settle';
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * Record a fee payment collected at the school desk (cash, bank transfer,
+ * JazzCash/Easypaisa receipt already received). Online card payments go
+ * through /api/fees/checkout and are only settled after a verified Stripe
+ * callback — this route never invents a gateway reference.
+ */
 export async function POST(request) {
   try {
     const profile = await getCurrentProfile();
@@ -13,7 +20,7 @@ export async function POST(request) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const { invoiceId, paymentMethod, amount, gateway } = body;
+    const { invoiceId, paymentMethod, amount } = body;
 
     if (!invoiceId) {
       return NextResponse.json({ error: 'invoice_required' }, { status: 400 });
@@ -23,16 +30,14 @@ export async function POST(request) {
 
     const { data: fee, error: feeError } = await db
       .from('fees')
-      .select('*, student_id')
+      .select('*')
       .eq('id', invoiceId)
       .maybeSingle();
-
     if (feeError) throw feeError;
     if (!fee) {
       return NextResponse.json({ error: 'invoice_not_found' }, { status: 404 });
     }
 
-    // A guardian may settle their own child's challan.
     let guardianLinked = false;
     if (profile.role === 'parent' && fee.student_id !== profile.id) {
       const { data: link } = await db
@@ -59,59 +64,24 @@ export async function POST(request) {
       }
     }
 
+    const methodLabel = String(paymentMethod || 'Bank Transfer').trim().slice(0, 60) || 'Bank Transfer';
     const paidAt = new Date().toISOString();
-    const methodLabel = paymentMethod || (gateway && gateway !== 'none' ? gateway : 'Online');
 
-    let paymentResult = null;
-    if (gateway && gateway !== 'none') {
-      paymentResult = {
-        transactionId: `TXN-${Date.now()}`,
-        gateway,
-        status: 'completed',
-        amount: fee.amount,
-      };
-    }
-
-    const { data: updatedFee, error: updateError } = await db
-      .from('fees')
-      .update({
-        status: 'Paid',
-        paid_at: paidAt,
-      })
-      .eq('id', invoiceId)
-      .select()
-      .single();
-
-    if (updateError) throw updateError;
-
-    // Record ledger transaction (non-fatal if table does not exist in minimal setup, but throws on DB error if available)
-    const { error: txError } = await db.from('fee_transactions').insert({
-      fee_id: fee.id,
-      student_id: fee.student_id,
-      amount: Number(fee.amount),
+    const result = await settleFeeInvoice({
+      db,
+      fee,
+      profile,
       method: methodLabel,
-      reference: paymentResult?.transactionId || null,
-      status: 'Completed',
-      paid_at: paidAt,
-    });
-    if (txError) {
-      console.warn('fee_transactions insert warning:', txError.message);
-    }
-
-    await db.from('notifications').insert({
-      user_id: fee.student_id,
-      title: 'Fee Payment Received',
-      title_ur: 'فیس ادائیگی موصول ہوئی',
-      body: `Invoice ${fee.invoice_no || invoiceId} has been marked as paid.`,
-      body_ur: `انوائس ${fee.invoice_no || invoiceId} ادا شدہ نشان زد کر دی گئی ہے۔`,
-      type: 'fee',
-      related_id: String(invoiceId),
+      reference: null,
+      paidAt,
+      request,
+      auditAction: 'fee.desk_payment',
     });
 
     return NextResponse.json(
       {
-        fee: updatedFee,
-        payment: paymentResult,
+        fee: result.fee,
+        payment: { method: methodLabel, status: 'completed', gateway: null, reference: null },
         receiptUrl: `/api/fees/receipt/${invoiceId}`,
       },
       { status: 200 }
