@@ -5,8 +5,19 @@ import { useApp } from '../../components/AppProvider';
 import DashboardLayout from '../../components/DashboardLayout';
 import Icon from '../../components/Icons';
 import StatCard from '../../components/StatCard';
+import BulkCsvPanel from '../../components/BulkCsvPanel';
 import { useProfile } from '../../lib/useProfile';
 import { formatDate, formatMoney, statusLabel, sectionShortLabel } from '@/lib/format';
+import { generateFeeReceiptPdf } from '@/lib/pdf';
+
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 import {
   Badge,
   Button,
@@ -43,6 +54,7 @@ export default function AccountantClient({ initialProfile, data }) {
   const [statusFilter, setStatusFilter] = useState('All');
   const [selectedInv, setSelectedInv] = useState(null);
   const [payMethod, setPayMethod] = useState('Bank Transfer');
+  const [receiptBusyId, setReceiptBusyId] = useState('');
 
   const NAV_ITEMS = [
     { key: 'overview', icon: 'home', label: lang === 'ur' ? 'مالیاتی جائزہ' : 'Finance Overview' },
@@ -50,6 +62,7 @@ export default function AccountantClient({ initialProfile, data }) {
     { key: 'defaulters', icon: 'alertTriangle', label: lang === 'ur' ? 'واجب الادا فہرست' : 'Defaulters' },
     { key: 'ledger', icon: 'fileText', label: lang === 'ur' ? 'ادائیگی لیجر' : 'Payment Ledger' },
     { key: 'structure', icon: 'chart', label: lang === 'ur' ? 'فیس اسٹرکچر' : 'Fee Structure' },
+    { key: 'bulk', icon: 'fileText', label: lang === 'ur' ? 'بلک CSV' : 'Bulk CSV' },
     { key: 'settings', icon: 'settings', externalHref: '/profile', label: lang === 'ur' ? 'ترتیبات' : 'Settings' },
   ];
 
@@ -132,6 +145,56 @@ export default function AccountantClient({ initialProfile, data }) {
     showToast(lang === 'ur' ? 'واجب الادا فہرست CSV تیار ہے' : 'Defaulters CSV prepared');
   };
 
+  const downloadReceiptPdf = async (receipt) => {
+    if (!receipt?.feeId) {
+      showToast(lang === 'ur' ? 'رسید کا انوائس لنک دستیاب نہیں' : 'Receipt invoice link is unavailable');
+      return;
+    }
+    setReceiptBusyId(receipt.id);
+    try {
+      const res = await fetch(`/api/fees/receipt/${encodeURIComponent(receipt.feeId)}`, {
+        cache: 'no-store',
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload.error || 'receipt_failed');
+      const rec = payload.receipt || {};
+      const blob = generateFeeReceiptPdf({
+        fee: {
+          id: receipt.feeId,
+          invoiceNo: rec.invoiceNo,
+          amount: rec.amount ?? receipt.amount,
+          status: rec.status || receipt.status,
+          dueDate: rec.dueDate,
+          paidAt: rec.paidAt || receipt.paidAt,
+          method: rec.method || receipt.method,
+        },
+        student: {
+          id: rec.studentId,
+          name: rec.studentName || receipt.studentName,
+          className: rec.className || receipt.className,
+          section: rec.section,
+        },
+        payment: payload.payment || {
+          method: rec.method || receipt.method,
+          reference: rec.reference || receipt.receiptNo,
+          paidAt: rec.paidAt || receipt.paidAt,
+        },
+        school: payload.school || {},
+        lang,
+      });
+      saveBlob(blob, `${rec.invoiceNo || receipt.receiptNo}-receipt.pdf`);
+      showToast(
+        lang === 'ur'
+          ? `${receipt.studentName} کی رسید ڈاؤن لوڈ ہو گئی`
+          : `Receipt downloaded for ${receipt.studentName}`
+      );
+    } catch {
+      showToast(lang === 'ur' ? 'رسید تیار نہیں ہو سکی' : 'Receipt could not be generated');
+    } finally {
+      setReceiptBusyId('');
+    }
+  };
+
   const receiptColumns = [
     { key: 'receiptNo', label: lang === 'ur' ? 'رسید' : 'Receipt' },
     { key: 'studentName', label: lang === 'ur' ? 'طالب علم' : 'Student' },
@@ -139,6 +202,21 @@ export default function AccountantClient({ initialProfile, data }) {
     { key: 'amount', label: lang === 'ur' ? 'رقم' : 'Amount', numeric: true, render: (r) => <span className="num">{formatMoney(r.amount, lang)}</span> },
     { key: 'method', label: lang === 'ur' ? 'ذریعہ' : 'Method', render: (r) => statusLabel(r.method, lang) },
     { key: 'date', label: lang === 'ur' ? 'تاریخ' : 'Date', render: (r) => formatDate(r.paidAt || r.date, lang) },
+    {
+      key: 'receiptPdf',
+      label: lang === 'ur' ? 'رسید پی ڈی ایف' : 'Receipt PDF',
+      render: (r) => (
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={receiptBusyId === r.id}
+          onClick={() => downloadReceiptPdf(r)}
+        >
+          <Icon name="download" size={14} />
+          {receiptBusyId === r.id ? (lang === 'ur' ? '…' : '…') : 'PDF'}
+        </Button>
+      ),
+    },
   ];
 
   const columns = [
@@ -370,6 +448,10 @@ export default function AccountantClient({ initialProfile, data }) {
             rows={feeStructure}
           />
         </Card>
+      )}
+
+      {tab === 'bulk' && (
+        <BulkCsvPanel types={['fees', 'attendance', 'results']} />
       )}
 
       <Modal

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentProfile } from '@/lib/auth';
-import { canSettleInvoice } from '@/lib/permissions';
+import { FINANCE_ROLES, canSettleInvoice } from '@/lib/permissions';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { settleFeeInvoice } from '@/lib/fees/settle';
 
@@ -17,6 +17,12 @@ export async function POST(request) {
     const profile = await getCurrentProfile();
     if (!profile) {
       return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+    }
+
+    // Desk payments are a staff ledger action. Students and guardians must
+    // pay through the verified gateway checkout, never by self-marking paid.
+    if (!FINANCE_ROLES.has(profile.role)) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));

@@ -4,13 +4,31 @@ import { useApp } from '../../components/AppProvider';
 import Icon from '../../components/Icons';
 import { Badge, Button, Card, FilterChips, Modal, Table } from '../../components/ui';
 import PdfExportButton from '../../components/PdfExportButton';
+import { generateResultCardPdf } from '@/lib/pdf';
 import { termLabel } from '@/lib/format';
+
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function slugify(value) {
+  return String(value || 'student')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'student';
+}
 
 export default function ResultsClient({ initialResults = [], canFilter = true }) {
   const { lang, showToast } = useApp();
   const results = initialResults;
   const [studentFilter, setStudentFilter] = useState('All');
   const [reportOpen, setReportOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   const studentNames = useMemo(() => {
     const unique = Array.from(new Set(results.map((r) => r.studentName)));
@@ -24,6 +42,41 @@ export default function ResultsClient({ initialResults = [], canFilter = true })
     if (studentFilter === 'All') return results;
     return results.filter((r) => r.studentName === studentFilter);
   }, [results, studentFilter]);
+
+  // One report card per student: group the gradebook rows so each PDF carries
+  // that student's full subject list rather than a single subject line.
+  const groups = useMemo(() => {
+    const map = new Map();
+    for (const row of results) {
+      const key = row.studentId || row.studentName;
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          student: {
+            id: row.studentId || null,
+            name: row.studentName,
+            className: row.className,
+            section: row.section,
+          },
+          results: [],
+        });
+      }
+      map.get(key).results.push(row);
+    }
+    return [...map.values()].sort((a, b) =>
+      String(a.student.name).localeCompare(String(b.student.name))
+    );
+  }, [results]);
+
+  const groupsByKey = useMemo(
+    () => new Map(groups.map((group) => [group.key, group])),
+    [groups]
+  );
+
+  const visibleGroups = useMemo(() => {
+    const keys = new Set(rows.map((r) => r.studentId || r.studentName));
+    return groups.filter((group) => keys.has(group.key));
+  }, [groups, rows]);
 
   const avg = rows.length
     ? Math.round(rows.reduce((sum, r) => sum + (r.marks / r.total) * 100, 0) / rows.length)
@@ -49,24 +102,76 @@ export default function ResultsClient({ initialResults = [], canFilter = true })
       label: lang === 'ur' ? 'گریڈ' : 'Grade',
       render: (r) => <Badge tone={r.marks >= 90 ? 'green' : 'purple'}>{r.grade}</Badge>,
     },
+    {
+      key: 'report',
+      label: lang === 'ur' ? 'رپورٹ کارڈ' : 'Report Card',
+      render: (r) => {
+        const group = groupsByKey.get(r.studentId || r.studentName);
+        if (!group) return null;
+        return (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => downloadReportCard(group)}
+            title={lang === 'ur' ? 'برانڈڈ رپورٹ کارڈ پی ڈی ایف' : 'Download branded report card PDF'}
+          >
+            <Icon name="download" size={14} />
+            PDF
+          </Button>
+        );
+      },
+    },
   ];
 
-  const downloadSummaryText = () => {
-    const lines = [
-      'BRIGHTPATH SCHOOL & LMS — PROGRESS REPORT',
-      `Filter: ${studentFilter} | Average: ${avg}%`,
-      '--------------------------------------------------',
-      ...rows.map((r) => `${r.studentName} (${r.className}) | ${r.subject}: ${r.marks}/${r.total} [${r.grade}]`),
-    ].join('\n');
-    const blob = new Blob([lines], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `brightpath-result-${studentFilter.toLowerCase().replace(/\s+/g, '-')}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(lang === 'ur' ? 'نتیجہ کارڈ ڈاؤن لوڈ ہو گیا!' : 'Result summary downloaded!');
-  };
+  function downloadReportCard(group) {
+    if (!group) return;
+    try {
+      const blob = generateResultCardPdf({
+        student: group.student,
+        results: group.results,
+        lang,
+      });
+      saveBlob(blob, `${slugify(group.student.name)}-report-card.pdf`);
+      showToast(
+        lang === 'ur'
+          ? `${group.student.name} کا رپورٹ کارڈ ڈاؤن لوڈ ہو گیا`
+          : `Report card downloaded for ${group.student.name}`
+      );
+    } catch {
+      showToast(
+        lang === 'ur' ? 'رپورٹ کارڈ تیار نہیں ہو سکا' : 'Report card could not be generated'
+      );
+    }
+  }
+
+  async function downloadAllReportCards() {
+    if (!visibleGroups.length) return;
+    setDownloading(true);
+    try {
+      for (const group of visibleGroups) {
+        const blob = generateResultCardPdf({
+          student: group.student,
+          results: group.results,
+          lang,
+        });
+        saveBlob(blob, `${slugify(group.student.name)}-report-card.pdf`);
+        // Give the browser a moment between downloads so it does not drop the
+        // queued files when many report cards are generated at once.
+        await new Promise((resolve) => setTimeout(resolve, 180));
+      }
+      showToast(
+        lang === 'ur'
+          ? `${visibleGroups.length} رپورٹ کارڈز ڈاؤن لوڈ ہو گئے`
+          : `${visibleGroups.length} report card${visibleGroups.length === 1 ? '' : 's'} downloaded`
+      );
+    } catch {
+      showToast(
+        lang === 'ur' ? 'رپورٹ کارڈز تیار نہیں ہو سکے' : 'Report cards could not be generated'
+      );
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   return (
     <div className="container page">
@@ -108,6 +213,17 @@ export default function ResultsClient({ initialResults = [], canFilter = true })
               <Icon name="fileText" size={16} />
               {lang === 'ur' ? 'رپورٹ دیکھیں / پرنٹ' : 'Preview & Print'}
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={downloadAllReportCards}
+              disabled={downloading || !visibleGroups.length}
+            >
+              <Icon name="download" size={16} />
+              {downloading
+                ? lang === 'ur' ? 'تیار ہو رہے ہیں…' : 'Generating…'
+                : lang === 'ur' ? 'تمام رپورٹ کارڈز' : 'All Report Cards'}
+            </Button>
             <PdfExportButton
               title={`BrightPath Result Card — ${studentFilter}`}
               filename={`brightpath-result-${studentFilter.toLowerCase().replace(/\s+/g, '-')}`}
@@ -130,24 +246,36 @@ export default function ResultsClient({ initialResults = [], canFilter = true })
             <strong>BrightPath School & LMS</strong>
             <Badge tone="green">{avg}% {lang === 'ur' ? 'اوسط' : 'Avg'}</Badge>
           </div>
-          {rows.map((r) => (
-            <div key={r.id} className="receipt-row">
-              <span>
-                {r.studentName} — {r.subject}
-              </span>
-              <strong className="num">
-                {r.marks}/{r.total} ({r.grade})
-              </strong>
+          {visibleGroups.map((group) => (
+            <div key={group.key} style={{ marginTop: 12 }}>
+              <div className="receipt-row">
+                <span>
+                  {group.student.name} — {group.student.className}
+                </span>
+                <strong className="num">
+                  {group.results.length} {lang === 'ur' ? 'مضامین' : 'subjects'}
+                </strong>
+              </div>
+              {group.results.map((r) => (
+                <div key={r.id} className="receipt-row">
+                  <span>{r.subject}</span>
+                  <strong className="num">
+                    {r.marks}/{r.total} ({r.grade})
+                  </strong>
+                </div>
+              ))}
             </div>
           ))}
         </div>
-        <div className="actions-row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
+        <div className="actions-row no-print" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
           <Button variant="ghost" onClick={() => window.print()}>
             {lang === 'ur' ? 'پرنٹ کریں' : 'Print'}
           </Button>
-          <Button onClick={downloadSummaryText}>
+          <Button onClick={downloadAllReportCards} disabled={downloading}>
             <Icon name="download" size={16} />
-            {lang === 'ur' ? 'فائل ڈاؤن لوڈ' : 'Download .TXT'}
+            {downloading
+              ? lang === 'ur' ? 'تیار ہو رہے ہیں…' : 'Generating…'
+              : lang === 'ur' ? 'رپورٹ کارڈز ڈاؤن لوڈ' : 'Download Report Cards'}
           </Button>
         </div>
       </Modal>

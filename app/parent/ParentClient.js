@@ -14,7 +14,6 @@ import {
   Modal,
   ProgressRing,
   Table,
-  Textarea,
 } from '../../components/ui';
 import ExamSchedulePanel from '../../components/ExamSchedulePanel';
 import MessagingPanel from '../../components/MessagingPanel';
@@ -29,10 +28,6 @@ export default function ParentClient({ initialProfile, data }) {
   const children = data?.children || [];
   const [selectedChildId, setSelectedChildId] = useState(children[0]?.id || '');
   const [tab, setTab] = useState('overview');
-  const [msgOpen, setMsgOpen] = useState(false);
-  const [msgText, setMsgText] = useState('');
-  const [msgSending, setMsgSending] = useState(false);
-  const [msgError, setMsgError] = useState('');
   const [messages, setMessages] = useState(data?.messages || []);
   const [paying, setPaying] = useState(false);
 
@@ -51,16 +46,26 @@ export default function ParentClient({ initialProfile, data }) {
     if (!childFee) return;
     setPaying(true);
     try {
-      const res = await fetch('/api/fees/pay', {
+      const res = await fetch('/api/fees/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ invoiceId: childFee.id, paymentMethod: 'Parent Portal' }),
+        body: JSON.stringify({ invoiceId: childFee.id }),
       });
-      if (!res.ok) throw new Error('payment failed');
-      showToast(ur ? 'فیس ادا ہو گئی' : `Fee paid for ${childMeta.name}`);
-      router.refresh();
+      const payload = await res.json().catch(() => ({}));
+      if (res.status === 503 || payload.error === 'gateway_not_configured') {
+        showToast(
+          ur
+            ? 'آن لائن کارڈ ادائیگی اس ڈیپلائمنٹ پر فعال نہیں۔ اسکول دفتر سے رابطہ کریں۔'
+            : 'Online card payments are not enabled on this deployment. Please contact the school office.'
+        );
+        return;
+      }
+      if (!res.ok || !payload.checkoutUrl) {
+        throw new Error(payload.error || 'checkout_failed');
+      }
+      window.location.assign(payload.checkoutUrl);
     } catch {
-      showToast(ur ? 'ادائیگی مکمل نہیں ہو سکی' : 'Payment could not be completed');
+      showToast(ur ? 'آن لائن چیک آؤٹ شروع نہیں ہو سکا' : 'Online checkout could not be started');
     } finally {
       setPaying(false);
     }
@@ -75,59 +80,6 @@ export default function ParentClient({ initialProfile, data }) {
     { key: 'notices', icon: 'bell', label: ur ? 'اسکول اعلانات' : 'School Notices' },
     { key: 'settings', icon: 'settings', externalHref: '/profile', label: ur ? 'ترتیبات' : 'Settings' },
   ];
-
-  const openMessageModal = () => {
-    if (!childMeta.teacherId) {
-      showToast(
-        ur
-          ? 'اس جماعت کے لیے کلاس ٹیچر مقرر نہیں، اس لیے پیغام نہیں بھیجا جا سکتا۔'
-          : 'No class teacher is assigned to this class yet, so messages cannot be sent.'
-      );
-      return;
-    }
-    setMsgError('');
-    setMsgOpen(true);
-  };
-
-  const sendMessage = async (e) => {
-    e.preventDefault();
-    const body = msgText.trim();
-    if (!body) {
-      setMsgError(ur ? 'پیغام لکھیں۔' : 'Please write a message.');
-      return;
-    }
-    if (!childMeta.teacherId) {
-      setMsgError(ur ? 'کلاس ٹیچر مقرر نہیں ہے۔' : 'No class teacher is assigned to this class.');
-      return;
-    }
-    setMsgSending(true);
-    setMsgError('');
-    try {
-      const res = await fetch('/api/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ childId: childMeta.id, body }),
-      });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (payload.error === 'no_class_teacher') {
-          throw new Error(ur ? 'کلاس ٹیچر مقرر نہیں ہے۔' : 'No class teacher is assigned to this class yet.');
-        }
-        if (payload.error === 'child_not_linked') {
-          throw new Error(ur ? 'یہ بچہ آپ کے اکاؤنٹ سے منسلک نہیں۔' : 'This child is not linked to your account.');
-        }
-        throw new Error(ur ? 'پیغام نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں۔' : 'Message could not be sent. Please try again.');
-      }
-      setMessages((prev) => [payload.message, ...prev]);
-      setMsgOpen(false);
-      setMsgText('');
-      showToast(ur ? 'پیغام استاد کو بھیج دیا گیا' : 'Message sent to the class teacher');
-    } catch (err) {
-      setMsgError(err.message || (ur ? 'پیغام نہیں بھیجا جا سکا' : 'Message could not be sent'));
-    } finally {
-      setMsgSending(false);
-    }
-  };
 
   const progressItems = childResults.slice(0, 4).map((r) => ({
     label: r.subject,
@@ -181,7 +133,7 @@ export default function ParentClient({ initialProfile, data }) {
         }
         actions={
           <>
-            <Button onClick={openMessageModal} disabled={!childMeta.teacherId}>
+            <Button onClick={() => setTab('messages')} disabled={!childMeta.teacherId}>
               <Icon name="mail" size={16} />
               {ur ? 'استاد کو پیغام' : 'Message Teacher'}
             </Button>
@@ -288,7 +240,7 @@ export default function ParentClient({ initialProfile, data }) {
               ))}
             </div>
             <div style={{ marginTop: 16 }}>
-              <Button variant="ghost" size="sm" onClick={openMessageModal} disabled={!childMeta.teacherId}>
+              <Button variant="ghost" size="sm" onClick={() => setTab('messages')} disabled={!childMeta.teacherId}>
                 <Icon name="mail" size={15} />
                 {ur ? 'استاد کو پیغام بھیجیں' : 'Message the class teacher'}
               </Button>
@@ -431,7 +383,7 @@ export default function ParentClient({ initialProfile, data }) {
         <MessagingPanel
           mode="parent"
           initialThreads={data?.threads || []}
-          children={children}
+          childOptions={children}
         />
       )}
 
@@ -521,37 +473,6 @@ export default function ParentClient({ initialProfile, data }) {
         </Panel>
       )}
 
-      <Modal
-        open={msgOpen}
-        onClose={() => { setMsgOpen(false); setMsgError(''); }}
-        title={ur ? `کلاس ٹیچر کو پیغام${childMeta.teacher ? ` — ${childMeta.teacher}` : ''}` : `Message class teacher${childMeta.teacher ? ` — ${childMeta.teacher}` : ''}`}
-      >
-        <form onSubmit={sendMessage}>
-          <FormField
-            label={ur ? `${childMeta.name} (${childMeta.className}) کے بارے میں` : `Regarding ${childMeta.name} (${childMeta.className})`}
-            htmlFor="par-msg"
-            required
-          >
-            <Textarea
-              id="par-msg"
-              rows={4}
-              value={msgText}
-              onChange={(e) => { setMsgText(e.target.value); if (msgError) setMsgError(''); }}
-              placeholder={ur ? 'کلاس ٹیچر کے لیے اپنا سوال لکھیں…' : 'Write your question for the class teacher…'}
-              error={msgError}
-            />
-          </FormField>
-          {msgError && <p className="alert red" role="alert">{msgError}</p>}
-          <div className="actions-row" style={{ justifyContent: 'flex-end' }}>
-            <Button variant="ghost" type="button" onClick={() => { setMsgOpen(false); setMsgError(''); }} disabled={msgSending}>
-              {ur ? 'منسوخ' : 'Cancel'}
-            </Button>
-            <Button type="submit" disabled={msgSending}>
-              {msgSending ? (ur ? 'بھیجا جا رہا ہے…' : 'Sending…') : (ur ? 'پیغام بھیجیں' : 'Send Message')}
-            </Button>
-          </div>
-        </form>
-      </Modal>
     </DashboardLayout>
   );
 }

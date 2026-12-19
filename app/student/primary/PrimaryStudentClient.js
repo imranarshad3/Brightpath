@@ -8,7 +8,6 @@ import DashboardLayout from '../../../components/DashboardLayout';
 import { Badge, Card, ProgressBar } from '../../../components/ui';
 import StudentHomeworkWork from '../../../components/StudentHomeworkWork';
 import ExamSchedulePanel from '../../../components/ExamSchedulePanel';
-import { AttachmentLinks } from '../../../components/HomeworkAttachments';
 import { useProfile } from '../../../lib/useProfile';
 import { formatDate } from '@/lib/format';
 

@@ -1,6 +1,7 @@
 import FeesClient from './FeesClient';
 import { requirePortal } from '@/lib/portal';
 import { getScopedFees } from '@/lib/queries/staff';
+import { FINANCE_ROLES } from '@/lib/permissions';
 import DashboardLayout from '@/components/DashboardLayout';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,10 @@ export default async function FeesPage() {
   const data = await getScopedFees(profile);
   return (
     <DashboardLayout profile={profile}>
-      <FeesClient initialFees={data.fees} />
+      <FeesClient
+        initialFees={data.fees}
+        canRecordPayments={FINANCE_ROLES.has(profile.role)}
+      />
     </DashboardLayout>
   );
 }

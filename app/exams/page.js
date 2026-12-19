@@ -1,6 +1,6 @@
 import ExamsClient from './ExamsClient';
 import { requirePortal } from '@/lib/portal';
-import { canManageExams, canViewAuditLogs, canViewAnalytics } from '@/lib/permissions';
+import { canManageExams, canViewAnalytics } from '@/lib/permissions';
 import { getExamSchedules } from '@/lib/exams';
 import { getCampusAnalytics } from '@/lib/analytics';
 import DashboardLayout from '@/components/DashboardLayout';

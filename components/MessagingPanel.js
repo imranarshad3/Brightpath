@@ -17,7 +17,7 @@ export default function MessagingPanel({
   mode = 'teacher',
   initialThreads = [],
   contacts = [],
-  children = [],
+  childOptions = [],
 }) {
   const { lang, showToast } = useApp();
   const router = useRouter();
@@ -27,7 +27,7 @@ export default function MessagingPanel({
   const [busyKey, setBusyKey] = useState('');
   const [error, setError] = useState('');
   const [composer, setComposer] = useState({
-    target: mode === 'parent' ? children[0]?.id || '' : contacts[0] ? `${contacts[0].id}:${contacts[0].children?.[0]?.id || ''}` : '',
+    target: mode === 'parent' ? childOptions[0]?.id || '' : contacts[0] ? `${contacts[0].id}:${contacts[0].children?.[0]?.id || ''}` : '',
     subject: '',
     body: '',
   });
@@ -35,10 +35,10 @@ export default function MessagingPanel({
   const [reply, setReply] = useState({});
   const [replyFiles, setReplyFiles] = useState({});
 
-  const parentOptions = useMemo(() => children.map((c) => ({
+  const parentOptions = childOptions.map((c) => ({
     value: c.id,
     label: `${c.name} — ${c.className || ''}${c.teacher ? ` (${c.teacher})` : ''}`,
-  })), [children]);
+  }));
 
   const contactOptions = useMemo(
     () =>

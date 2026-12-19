@@ -27,12 +27,16 @@ export async function GET(request) {
     }
     const { data: homework } = await db
       .from('homework')
-      .select('id, section, class_name')
+      .select('id, section, class_name, created_by')
       .eq('id', attachment.homework_id)
       .maybeSingle();
 
-    if (profile.role === 'student' && homework && homework.section !== sectionLabel(profile.section)) {
-      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    if (profile.role === 'student' && homework) {
+      const sectionOk = homework.section === 'All' || homework.section === sectionLabel(profile.section);
+      const classOk = !homework.class_name || !profile.class_name || homework.class_name === profile.class_name;
+      if (!sectionOk || !classOk) {
+        return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+      }
     }
     if (profile.role === 'parent') {
       const { data: links } = await db
@@ -48,19 +52,25 @@ export async function GET(request) {
       const allowed = (children || []).some(
         (c) =>
           !homework ||
-          homework.section === 'All' ||
-          sectionLabel(c.section) === homework.section
+          ((homework.section === 'All' || sectionLabel(c.section) === homework.section) &&
+            (!homework.class_name || !c.class_name || homework.class_name === c.class_name))
       );
       if (!allowed) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
-    if (profile.role === 'teacher' && homework?.class_name) {
-      const { data: klass } = await db
-        .from('classes')
-        .select('id')
-        .eq('teacher_id', profile.id)
-        .eq('name', homework.class_name)
-        .maybeSingle();
-      if (!klass) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    if (profile.role === 'teacher' && homework) {
+      if (homework.created_by === profile.id) {
+        // Owning teacher may download attachments from their own assignment.
+      } else if (homework.class_name) {
+        const { data: klass } = await db
+          .from('classes')
+          .select('id')
+          .eq('teacher_id', profile.id)
+          .eq('name', homework.class_name)
+          .maybeSingle();
+        if (!klass) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+      } else {
+        return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+      }
     }
 
     const { data, error: signError } = await db.storage

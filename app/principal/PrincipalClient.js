@@ -11,6 +11,7 @@ import ExamSchedulePanel from '../../components/ExamSchedulePanel';
 import AnalyticsPanel from '../../components/AnalyticsPanel';
 import AuditLogPanel from '../../components/AuditLogPanel';
 import DeliveryPanel from '../../components/DeliveryPanel';
+import BulkCsvPanel from '../../components/BulkCsvPanel';
 import { useProfile } from '../../lib/useProfile';
 import { formatDate, sectionLabel, sectionShortLabel, statusLabel } from '@/lib/format';
 
@@ -76,6 +77,7 @@ export default function PrincipalClient({ initialProfile, data }) {
     { key: 'teachers', icon: 'gradCap', label: lang === 'ur' ? 'اساتذہ نگرانی' : 'Faculty Supervision' },
     { key: 'exams', icon: 'clipboard', label: lang === 'ur' ? 'امتحانی ڈیٹ شیٹ' : 'Exam Datesheet' },
     { key: 'analytics', icon: 'chart', label: lang === 'ur' ? 'تجزیات' : 'Analytics' },
+    { key: 'bulk', icon: 'fileText', label: lang === 'ur' ? 'بلک CSV' : 'Bulk CSV' },
     { key: 'notices', icon: 'bell', label: lang === 'ur' ? 'اعلانات شائع کریں' : 'Publish Notices' },
     { key: 'audit', icon: 'shield', label: lang === 'ur' ? 'آڈٹ لاگ' : 'Audit Log' },
     { key: 'deliveries', icon: 'mail', label: lang === 'ur' ? 'اطلاعات ترسیل' : 'Deliveries' },
@@ -371,6 +373,10 @@ export default function PrincipalClient({ initialProfile, data }) {
       )}
 
       {tab === 'analytics' && <AnalyticsPanel initialAnalytics={data?.analytics || null} />}
+
+      {tab === 'bulk' && (
+        <BulkCsvPanel types={['staff', 'fees', 'attendance', 'results']} />
+      )}
 
       {tab === 'audit' && <AuditLogPanel initialLogs={data?.auditLogs || []} />}
 

@@ -193,12 +193,17 @@ describe('API route security, RBAC & logic verification', () => {
     expect((await payFee(jsonReq('http://localhost/api/fees/pay', 'POST', { invoiceId: 'fee-1' }))).status).toBe(403);
     expect((await getFeeReceipt(new Request('http://localhost/api/fees/receipt/fee-1'), { params: { id: 'fee-1' } })).status).toBe(403);
 
-    // Student 1 cannot pay mismatched amount or already-paid invoice
+    // Students and guardians cannot self-mark an invoice paid at the desk;
+    // online settlement must go through the verified gateway checkout.
     clerkMocks.auth.mockResolvedValue({ userId: 'clerk_stu1' });
+    expect((await payFee(jsonReq('http://localhost/api/fees/pay', 'POST', { invoiceId: 'fee-1' }))).status).toBe(403);
+    expect((await payFee(jsonReq('http://localhost/api/fees/pay', 'POST', { invoiceId: 'fee-2' }))).status).toBe(403);
+
+    // Finance staff record desk payments with amount and idempotency checks
+    clerkMocks.auth.mockResolvedValue({ userId: 'clerk_acc1' });
     expect((await payFee(jsonReq('http://localhost/api/fees/pay', 'POST', { invoiceId: 'fee-1', amount: 1 }))).status).toBe(422);
     expect((await payFee(jsonReq('http://localhost/api/fees/pay', 'POST', { invoiceId: 'fee-2' }))).status).toBe(409);
 
-    // Student 1 pays fee-1 cleanly and creates fee_transactions + notification
     const payRes = await payFee(jsonReq('http://localhost/api/fees/pay', 'POST', {
       invoiceId: 'fee-1',
       paymentMethod: 'JazzCash',
@@ -208,6 +213,8 @@ describe('API route security, RBAC & logic verification', () => {
     expect(payRes.status).toBe(200);
     expect(mockDb.tables.get('fees').find((f) => f.id === 'fee-1').status).toBe('Paid');
     expect(mockDb.tables.get('fee_transactions').length).toBe(2);
+
+    clerkMocks.auth.mockResolvedValue({ userId: 'clerk_stu1' });
 
     // Student 1 GET /api/fee-transactions only sees own transactions
     const stuTxRes = await getFeeTransactions();

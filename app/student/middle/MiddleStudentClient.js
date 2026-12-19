@@ -1,7 +1,6 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useApp } from '../../../components/AppProvider';
 import Icon from '../../../components/Icons';
 import { ProgramKid, SubjectArtwork } from '../../../components/Illustrations';
@@ -9,11 +8,9 @@ import DashboardLayout from '../../../components/DashboardLayout';
 import NoticesCard from '../../../components/NoticesCard';
 import { Badge, Button, Card, Modal, Table, Tabs } from '../../../components/ui';
 import ExamSchedulePanel from '../../../components/ExamSchedulePanel';
-import { AttachmentLinks } from '../../../components/HomeworkAttachments';
 import { useProfile } from '../../../lib/useProfile';
 import { formatDate, statusLabel, termLabel } from '@/lib/format';
 import StudentHomeworkWork from '../../../components/StudentHomeworkWork';
-import ExamSchedulePanel from '../../../components/ExamSchedulePanel';
 
 const SUBJECT_TILES = [
   { slug: 'mathematics', en: 'Mathematics', ur: 'ریاضی' },

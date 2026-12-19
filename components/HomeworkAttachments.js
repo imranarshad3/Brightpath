@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useApp } from './AppProvider';
 import { Badge, Button, Card, FormField, Input } from './ui';
 import { openSignedDownload } from './MessagingPanel';
+import { statusLabel } from '@/lib/format';
 
 export function AttachmentLinks({ attachments = [], compact = false }) {
   const { lang, showToast } = useApp();
@@ -173,6 +174,30 @@ export default function HomeworkAttachmentManager({ homework = [] }) {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+            {(hw.submissions || []).length > 0 && (
+              <div style={{ marginTop: 10 }}>
+                <strong style={{ fontSize: '0.84rem' }}>
+                  {ur ? 'طلبہ کے جمع کردہ کام' : 'Student submissions'} ({hw.submittedCount || 0}/{(hw.submissions || []).length})
+                </strong>
+                <div className="list-stack" style={{ marginTop: 6, gap: 6 }}>
+                  {(hw.submissions || []).map((sub) => (
+                    <div key={sub.id || sub.studentId} className="row-item" style={{ alignItems: 'center' }}>
+                      <span>{sub.studentName}</span>
+                      <div className="actions-row">
+                        <Badge tone={sub.status === 'Submitted' ? 'green' : 'amber'}>
+                          {statusLabel(sub.status, lang)}
+                        </Badge>
+                        {sub.file && (
+                          <Button size="sm" variant="ghost" onClick={() => download(sub.file)}>
+                            {ur ? 'فائل کھولیں' : 'Open file'} · {sub.file.fileName}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
             <div className="actions-row" style={{ marginTop: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>

@@ -1,18 +1,15 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useApp } from '../../../components/AppProvider';
 import Icon from '../../../components/Icons';
 import { ProgramKid } from '../../../components/Illustrations';
 import DashboardLayout from '../../../components/DashboardLayout';
 import { Badge, BarChart, Button, Card, Modal, ProgressRing, Table, Tabs } from '../../../components/ui';
 import ExamSchedulePanel from '../../../components/ExamSchedulePanel';
-import { AttachmentLinks } from '../../../components/HomeworkAttachments';
 import { useProfile } from '../../../lib/useProfile';
 import { formatDate, statusLabel, termLabel } from '@/lib/format';
 import StudentHomeworkWork from '../../../components/StudentHomeworkWork';
-import ExamSchedulePanel from '../../../components/ExamSchedulePanel';
 
 const QUICK = [
   { href: '/courses', icon: 'video', en: 'Live Lectures', sub: 'Join Now', ur: 'لائیو لیکچرز', subUr: 'ابھی شامل ہوں' },
@@ -23,8 +20,7 @@ const QUICK = [
 const EMPTY = [];
 
 export default function SecondaryStudentClient({ initialProfile, data }) {
-  const { lang, tr, showToast } = useApp();
-  const router = useRouter();
+  const { lang, tr } = useApp();
   const homework = data?.homework || EMPTY;
   const lectures = data?.lectures || EMPTY;
   const results = data?.results || EMPTY;

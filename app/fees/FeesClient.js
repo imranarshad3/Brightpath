@@ -7,8 +7,18 @@ import Icon from '../../components/Icons';
 import StatCard from '../../components/StatCard';
 import { Badge, Button, Card, FilterChips, FormField, Modal, SearchBar, Select, Table } from '../../components/ui';
 import { formatDate, formatMonth, formatMoney, statusLabel } from '@/lib/format';
+import { generateFeeReceiptPdf } from '@/lib/pdf';
 
-export default function FeesClient({ initialFees = [] }) {
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export default function FeesClient({ initialFees = [], canRecordPayments = false }) {
   const { lang, showToast } = useApp();
   const router = useRouter();
   const fees = initialFees;
@@ -20,6 +30,7 @@ export default function FeesClient({ initialFees = [] }) {
   const [onlineConfig, setOnlineConfig] = useState(null);
   const [onlineBusy, setOnlineBusy] = useState(false);
   const [onlineNote, setOnlineNote] = useState('');
+  const [receiptBusy, setReceiptBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -168,38 +179,55 @@ export default function FeesClient({ initialFees = [] }) {
     { value: 'Overdue', label: lang === 'ur' ? 'تاخیر شدہ' : 'Overdue' },
   ];
 
-  const downloadSummary = (inv) => {
-    const monthText = formatMonth(inv.dueDate || inv.month, lang);
-    const dateText = inv.paidAt ? formatDate(inv.paidAt, lang) : inv.date;
-    const text = (lang === 'ur' ? [
-      'برائٹ پاتھ اسکول اینڈ ایل ایم ایس — فیس ادائیگی کا خلاصہ',
-      'اسکول لیجر سے تیار کردہ ادائیگی کا خلاصہ۔',
-      `انوائس: ${inv.invoiceNo}`,
-      `طالب علم: ${inv.studentName} (${inv.className})`,
-      `بلنگ مہینہ: ${monthText}`,
-      `ادا شدہ رقم: ${formatMoney(inv.amount, lang)}`,
-      `ادائیگی کا طریقہ: ${statusLabel(inv.method, lang)}`,
-      `تاریخ: ${dateText}`,
-      `حالت: ${statusLabel(inv.status, lang)}`,
-    ] : [
-      'BRIGHTPATH SCHOOL & LMS — FEE PAYMENT SUMMARY',
-      'System-generated payment summary from the school ledger.',
-      `Invoice: ${inv.invoiceNo}`,
-      `Student: ${inv.studentName} (${inv.className})`,
-      `Billing Month: ${monthText}`,
-      `Amount Paid: ${formatMoney(inv.amount, 'en')}`,
-      `Payment Method: ${inv.method}`,
-      `Date: ${dateText}`,
-      `Status: ${inv.status}`,
-    ]).join('\n');
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${inv.invoiceNo}-payment-summary.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(lang === 'ur' ? 'ادائیگی کا خلاصہ ڈاؤن لوڈ ہو گیا' : `Downloaded payment summary for ${inv.invoiceNo}`);
+  const downloadReceipt = async (inv) => {
+    if (!inv?.id) return;
+    setReceiptBusy(true);
+    try {
+      const res = await fetch(`/api/fees/receipt/${encodeURIComponent(inv.id)}`, {
+        cache: 'no-store',
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload.error || 'receipt_failed');
+      const receipt = payload.receipt || {};
+      const blob = generateFeeReceiptPdf({
+        fee: {
+          id: inv.id,
+          invoiceNo: receipt.invoiceNo || inv.invoiceNo,
+          amount: receipt.amount ?? inv.amount,
+          status: receipt.status || inv.status,
+          dueDate: receipt.dueDate || inv.dueDate,
+          paidAt: receipt.paidAt || inv.paidAt,
+          method: receipt.method || inv.method,
+        },
+        student: {
+          id: receipt.studentId || inv.studentId,
+          name: receipt.studentName || inv.studentName,
+          className: receipt.className || inv.className,
+          section: receipt.section || inv.section,
+        },
+        payment: payload.payment || {
+          method: receipt.method || inv.method,
+          reference: receipt.reference,
+          paidAt: receipt.paidAt || inv.paidAt,
+        },
+        school: payload.school || {},
+        lang,
+      });
+      saveBlob(blob, `${receipt.invoiceNo || inv.invoiceNo || 'fee'}-receipt.pdf`);
+      showToast(
+        lang === 'ur'
+          ? `${receipt.invoiceNo || inv.invoiceNo} کی برانڈڈ رسید ڈاؤن لوڈ ہو گئی`
+          : `Branded receipt downloaded for ${receipt.invoiceNo || inv.invoiceNo}`
+      );
+    } catch {
+      showToast(
+        lang === 'ur'
+          ? 'رسید تیار نہیں ہو سکی۔ دوبارہ کوشش کریں۔'
+          : 'Receipt could not be generated. Please try again.'
+      );
+    } finally {
+      setReceiptBusy(false);
+    }
   };
 
   const columns = [
@@ -232,11 +260,24 @@ export default function FeesClient({ initialFees = [] }) {
       render: (r) =>
         r.status === 'Paid' ? (
           <Button variant="ghost" size="sm" onClick={() => setReceiptInvoice(r)}>
-            <Icon name="fileText" size={14} /> {lang === 'ur' ? 'خلاصہ' : 'Summary'}
+            <Icon name="fileText" size={14} /> {lang === 'ur' ? 'رسید' : 'Receipt'}
           </Button>
-        ) : (
+        ) : canRecordPayments ? (
           <Button size="sm" onClick={() => setPayInvoice(r)}>
             <Icon name="wallet" size={14} /> {lang === 'ur' ? 'ادائیگی درج کریں' : 'Record Payment'}
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            disabled={onlineBusy}
+            onClick={() => startOnlineCheckout(r)}
+          >
+            <Icon name="wallet" size={14} />
+            {onlineBusy
+              ? lang === 'ur' ? 'شروع ہو رہا ہے…' : 'Starting…'
+              : onlineConfig?.configured
+                ? lang === 'ur' ? 'آن لائن ادا کریں' : 'Pay Online'
+                : lang === 'ur' ? 'آن لائن ادائیگی' : 'Online Payment'}
           </Button>
         ),
     },
@@ -397,7 +438,7 @@ export default function FeesClient({ initialFees = [] }) {
       <Modal
         open={Boolean(receiptInvoice)}
         onClose={() => setReceiptInvoice(null)}
-        title={lang === 'ur' ? 'ادائیگی کا خلاصہ' : 'Payment Summary'}
+        title={lang === 'ur' ? 'فیس ادائیگی کی رسید' : 'Fee Payment Receipt'}
       >
         {receiptInvoice && (
           <div>
@@ -427,13 +468,15 @@ export default function FeesClient({ initialFees = [] }) {
                 <strong className="num">{formatMoney(receiptInvoice.amount, lang)}</strong>
               </div>
             </div>
-            <div className="actions-row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
+            <div className="actions-row no-print" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
               <Button variant="ghost" onClick={() => window.print()}>
                 {lang === 'ur' ? 'پرنٹ' : 'Print'}
               </Button>
-              <Button onClick={() => downloadSummary(receiptInvoice)}>
+              <Button onClick={() => downloadReceipt(receiptInvoice)} disabled={receiptBusy}>
                 <Icon name="download" size={16} />
-                {lang === 'ur' ? 'خلاصہ ڈاؤن لوڈ' : 'Download Summary'}
+                {receiptBusy
+                  ? lang === 'ur' ? 'رسید تیار ہو رہی ہے…' : 'Preparing receipt…'
+                  : lang === 'ur' ? 'رسید پی ڈی ایف ڈاؤن لوڈ' : 'Download Receipt PDF'}
               </Button>
             </div>
           </div>

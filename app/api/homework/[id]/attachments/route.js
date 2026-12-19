@@ -11,7 +11,7 @@ const STAFF_ROLES = new Set(['teacher', 'admin', 'principal']);
 async function loadHomework(db, id) {
   const { data, error } = await db
     .from('homework')
-    .select('id, section, class_name, subject, title, teacher_id')
+    .select('id, section, class_name, subject, title, created_by')
     .eq('id', id)
     .maybeSingle();
   if (error) throw error;
@@ -74,7 +74,7 @@ export async function POST(request, { params }) {
     if (!homework) {
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
-    if (profile.role === 'teacher' && homework.teacher_id && homework.teacher_id !== profile.id) {
+    if (profile.role === 'teacher' && homework.created_by && homework.created_by !== profile.id) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 
@@ -141,6 +141,13 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ error: 'attachment_required' }, { status: 400 });
     }
     const db = supabaseAdmin();
+    const homework = await loadHomework(db, id);
+    if (!homework) {
+      return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    }
+    if (profile.role === 'teacher' && homework.created_by && homework.created_by !== profile.id) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
     const { data: row, error: readError } = await db
       .from('homework_attachments')
       .select('*')

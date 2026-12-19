@@ -196,6 +196,7 @@ describe('Quiz, Attendance, Fees, Notifications & Repaired Components', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
     renderWithApp(
       <FeesClient
+        canRecordPayments
         initialFees={[
           {
             id: 'f1',
