@@ -2570,7 +2570,7 @@ html[dir='rtl'] .course-card[data-letter]::after {
   background:
     radial-gradient(520px 280px at 92% -10%, rgba(201, 138, 46, 0.3), transparent 68%),
     linear-gradient(120deg, rgba(20, 18, 43, 0.97) 0%, rgba(33, 27, 74, 0.94) 52%, rgba(48, 34, 110, 0.9) 100%),
-    url('/images/campus-lg.jpg') 72% center / cover;
+    url('/images/school-campus.webp') 72% center / cover;
   box-shadow: 0 40px 80px -50px rgba(23, 21, 48, 0.65);
 }
 
@@ -2613,37 +2613,37 @@ html[dir='rtl'] .course-card[data-letter]::after {
 .g1 {
   background-image:
     linear-gradient(155deg, rgba(46, 32, 132, 0.78) 0%, rgba(37, 99, 235, 0.62) 58%, rgba(20, 18, 43, 0.86) 100%),
-    url('/images/campus-lg.jpg');
+    url('/images/school-campus.webp');
 }
 
 .g2 {
   background-image:
     linear-gradient(155deg, rgba(120, 25, 82, 0.76) 0%, rgba(88, 44, 178, 0.6) 58%, rgba(20, 18, 43, 0.86) 100%),
-    url('/images/hero-kids.jpg');
+    url('/images/school-classroom.webp');
 }
 
 .g3 {
   background-image:
     linear-gradient(155deg, rgba(12, 92, 62, 0.76) 0%, rgba(29, 78, 176, 0.6) 58%, rgba(12, 20, 38, 0.88) 100%),
-    url('/images/kid-secondary.jpg');
+    url('/images/school-secondary.webp');
 }
 
 .g4 {
   background-image:
     linear-gradient(155deg, rgba(128, 69, 6, 0.74) 0%, rgba(150, 40, 135, 0.58) 58%, rgba(26, 15, 38, 0.88) 100%),
-    url('/images/kid-primary.jpg');
+    url('/images/school-primary.webp');
 }
 
 .g5 {
   background-image:
     linear-gradient(155deg, rgba(38, 32, 128, 0.78) 0%, rgba(97, 35, 156, 0.6) 58%, rgba(18, 14, 40, 0.88) 100%),
-    url('/images/kid-middle.jpg');
+    url('/images/school-middle.webp');
 }
 
 .g6 {
   background-image:
     linear-gradient(155deg, rgba(8, 86, 118, 0.76) 0%, rgba(20, 110, 84, 0.6) 58%, rgba(10, 24, 32, 0.88) 100%),
-    url('/images/campus.jpg');
+    url('/images/school-campus.webp');
 }
 
 .gallery-tile {
@@ -5539,4 +5539,168 @@ html[dir='rtl'] .notif-row:not(.read)::after {
 
 .notif-list::-webkit-scrollbar-thumb:hover {
   background: #c9bee9;
+}
+.home-preview {
+  display: grid;
+  gap: clamp(1.25rem, 4vw, 4rem);
+  align-items: center;
+  padding: clamp(1rem, 4vw, 3.5rem);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+}
+
+.home-preview h2 { scroll-margin-top: 8rem; }
+.home-preview p { margin-block: .75rem 1.25rem; }
+
+.home-preview-panel {
+  min-width: 0;
+  padding: clamp(.75rem, 2vw, 1.5rem);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.home-preview-options { display: flex; flex-wrap: wrap; gap: .375rem; }
+.home-preview-options button {
+  min-height: 44px;
+  padding: .375rem .75rem;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+}
+.home-preview-options button[aria-pressed="true"] {
+  border-color: var(--purple);
+  color: var(--purple);
+  font-weight: 700;
+}
+.home-preview-panel h3 {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  margin-block: 1rem .5rem;
+}
+.home-preview-panel dl { margin: 0; }
+.home-preview-panel dl > div {
+  padding-block: .625rem;
+  border-block-start: 1px solid var(--border);
+}
+.home-preview-panel dt { font-weight: 600; }
+.home-preview-panel dd { margin: 0; color: var(--muted); }
+
+.home-questions details { border-block-end: 1px solid var(--border); }
+.home-questions summary {
+  align-content: center;
+  min-height: 44px;
+  padding-block: .75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.home-questions p { padding-block-end: 1rem; }
+.home-questions a { color: var(--purple); text-decoration: underline; }
+.home-preview-options button:focus-visible,
+.home-questions summary:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+
+html[dir="rtl"] .hero-photo,
+html[dir="rtl"] .program-art { transform: none; }
+
+@media (min-width: 768px) {
+  .home-preview { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-photo {
+    animation: classroom-photo-reveal 1.25s cubic-bezier(.22, 1, .36, 1) both;
+  }
+
+  .program-card:focus-within .program-art {
+    transform: scale(1.045);
+  }
+
+  @keyframes classroom-photo-reveal {
+    from { transform: scale(1.065); }
+    to { transform: scale(1); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-photo,
+  .program-art,
+  .program-card:hover .program-art {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}
+
+.hero .hero-title {
+  max-inline-size: 15ch;
+  font-size: clamp(2.45rem, 4.25vw, 4.65rem);
+  line-height: 1.07;
+  text-wrap: balance;
+}
+.hero .hero-lead { max-inline-size: 43ch; }
+.hero .hero-photo-frame { overflow: hidden; }
+.hero .hero-photo { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.hero .hero-cta { gap: .75rem; }
+.hero .hero-cta .btn { min-height: 48px; text-align: center; }
+
+.hero-cta .btn:focus-visible,
+.programs .btn:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 3px;
+}
+
+.programs .program-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  aspect-ratio: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.programs .program-card::before,
+.programs .program-card::after,
+.programs .program-card h3::after { content: none; }
+
+.programs .program-card-body {
+  flex: 1;
+  gap: .5rem;
+  width: auto;
+  height: auto;
+  padding: clamp(.875rem, 1.8vw, 1.375rem);
+}
+.programs .program-card h3 { color: var(--ink); }
+.programs .program-card p { color: var(--muted); }
+.programs .program-card .btn { min-height: 44px; }
+
+.program-photo {
+  order: -1;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.program-photo img { width: 100%; height: 100%; display: block; object-fit: cover; }
+
+@media (max-width: 520px) {
+  .hero .hero-cta { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .hero .hero-cta .btn { width: 100%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .program-photo img { transition: transform 420ms var(--ease); }
+  .program-card:focus-within .program-photo img { transform: scale(1.055); }
+  .hero .hero-cta .btn:active,
+  .programs .btn:active { transform: scale(.97); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .program-card:hover .program-photo img { transform: scale(1.055); }
 }

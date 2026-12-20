@@ -18,7 +18,7 @@ export default function SectionCards() {
           </div>
           <div className="section-illus">
             <img
-              src={`/images/kid-${s.id}.jpg`}
+              src={`/images/school-${s.id}.webp`}
               alt=""
               width="334"
               height="352"

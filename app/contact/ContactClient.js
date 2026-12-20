@@ -94,7 +94,7 @@ export default function ContactClient() {
             </p>
           )}
           <figure className="contact-photo">
-            <img src="/images/campus-lg.jpg" alt={ur ? 'برائٹ پاتھ اسکول کا کیمپس' : 'BrightPath School campus'} loading="lazy" />
+            <img src="/images/school-campus.webp" alt={ur ? 'اسکول کے صحن کی تمثیلی تصویر' : 'Illustrative school courtyard'} loading="lazy" />
           </figure>
         </div>
 

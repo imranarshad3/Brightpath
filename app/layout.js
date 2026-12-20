@@ -27,14 +27,14 @@ export const metadata = {
     title: 'BrightPath School & LMS — Learn • Grow • Excel',
     description:
       'A bilingual school platform for Play Group to Class 10 with attendance, results, fees, quizzes, timetable and notices in English and Urdu.',
-    images: ['/images/hero.jpg'],
+    images: ['/images/school-classroom.webp'],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'BrightPath School & LMS — Learn • Grow • Excel',
     description:
       'A bilingual school platform for Play Group to Class 10 with attendance, results, fees, quizzes, timetable and notices in English and Urdu.',
-    images: ['/images/hero.jpg'],
+    images: ['/images/school-classroom.webp'],
   },
 };
 

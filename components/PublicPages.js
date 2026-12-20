@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useApp } from './AppProvider';
 import Icon from './Icons';
 import SectionCards from './SectionCards';
+import HomePortalPreview, { HomeAdmissionsQuestions } from './HomePortalPreview';
 import CourseCard from './CourseCard';
 import { ACADEMIC_SECTIONS, COURSES } from '../lib/schoolData';
 import { formatNotices } from '../lib/noticeFormat';
@@ -132,14 +133,7 @@ export function HomeView() {
               <span>{t.home.eyebrow}</span>
             </span>
             <h1 className="hero-title">
-              {t.home.heroTitle.map((line, i) => (
-                <span
-                  key={line}
-                  className={i === t.home.heroTitle.length - 1 ? 'accent' : undefined}
-                >
-                  {line}
-                </span>
-              ))}
+              {t.home.heroTitle.join(' ')}
             </h1>
             <p className="hero-lead">
               {t.home.heroLead.map((line) => (
@@ -147,12 +141,12 @@ export function HomeView() {
               ))}
             </p>
             <div className="hero-cta">
-              <Link href="/about" className="btn btn-lg">
-                <span>{t.home.exploreSchool}</span>
+              <Link href="/admissions" className="btn btn-lg">
+                <span>{ur ? 'داخلے کے لیے درخواست دیں' : 'Apply for admission'}</span>
                 <Icon name="arrowRight" size={16} flipRtl />
               </Link>
-              <Link href="/lms" className="btn btn-lg btn-ghost">
-                <span>{t.home.exploreLms}</span>
+              <Link href="#home-preview-title" className="btn btn-lg btn-ghost">
+                <span>{ur ? 'پورٹل کا نمونہ دیکھیں' : 'Try the portal preview'}</span>
                 <Icon name="arrowRight" size={16} flipRtl />
               </Link>
             </div>
@@ -171,30 +165,15 @@ export function HomeView() {
             <span className="hero-blob" aria-hidden="true" />
             <figure className="hero-photo-frame">
               <img
-                src="/images/hero-kids.jpg"
-                alt={ur ? 'برائٹ پاتھ اسکول کے طلبہ کیمپس کے باہر' : 'BrightPath students outside the school campus'}
+                src="/images/school-classroom.webp"
+                alt={ur ? 'جماعت میں ماڈل بناتے طلبہ کی تمثیلی تصویر' : 'Illustration of pupils building a model in class'}
                 className="hero-photo"
-                width="924"
-                height="616"
+                width="768"
+                height="512"
                 loading="eager"
               />
             </figure>
-            <div className="hero-card hero-card-admissions">
-              <span className="hero-card-icon">
-                <Icon name="calendar" size={18} />
-              </span>
-              <span>
-                <small>{ur ? 'داخلے' : 'Admissions'}</small>
-                <b>{ur ? 'پلے گروپ – جماعت 10' : 'Play Group – Class 10'}</b>
-              </span>
-            </div>
-            <div className="hero-card hero-card-success">
-              <span className="hero-card-stat">3</span>
-              <span>
-                <b>{ur ? 'تعلیمی سیکشنز' : 'Academic sections'}</b>
-                <small>{ur ? 'پرائمری · مڈل · سیکنڈری' : 'Primary · Middle · Secondary'}</small>
-              </span>
-            </div>
+
           </div>
         </div>
       </section>
@@ -244,7 +223,9 @@ export function HomeView() {
                     <Icon name="arrowRight" size={14} flipRtl />
                   </Link>
                 </div>
-                <img src={`/images/kid-${s.id}.jpg`} alt="" className="program-art" loading="lazy" />
+                <div className="program-photo">
+                  <img src={`/images/school-${s.id}.webp`} alt="" width="768" height="512" loading="lazy" />
+                </div>
               </article>
             ))}
           </div>
@@ -253,7 +234,7 @@ export function HomeView() {
         {/* ---------- Legacy + stats ---------- */}
         <section className="section legacy">
           <div className="legacy-photo">
-            <img src="/images/campus-lg.jpg" alt={ur ? 'برائٹ پاتھ اسکول کی عمارت' : 'BrightPath School campus building'} className="campus-scene" width="920" height="492" loading="lazy" />
+            <img src="/images/school-campus.webp" alt={ur ? 'اسکول کے صحن کی تمثیلی تصویر' : 'Illustrative school courtyard'} className="campus-scene" width="920" height="492" loading="lazy" />
             <span className="legacy-badge">
               <span className="legacy-badge-icon" aria-hidden="true">
                 <Icon name="award" size={18} />
@@ -291,6 +272,7 @@ export function HomeView() {
 
         {/* ---------- Why choose us ---------- */}
         <WhySection />
+        <HomePortalPreview ur={ur} />
 
         {/* ---------- Popular courses ---------- */}
         <section className="section">
@@ -367,6 +349,8 @@ export function HomeView() {
             </div>
           )}
         </section>
+
+        <HomeAdmissionsQuestions ur={ur} />
 
         {/* ---------- Call to action ---------- */}
         <CtaBand />
