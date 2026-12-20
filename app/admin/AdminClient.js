@@ -493,7 +493,7 @@ export default function AdminClient({ initialProfile, data }) {
               </div>
               <Table
                 columns={[
-                  { key: 'id', label: lang === 'ur' ? 'انوائس' : 'Invoice' },
+                  { key: 'id', label: lang === 'ur' ? 'انوائس' : 'Invoice', render: (r) => r.invoiceNo || r.id },
                   { key: 'studentName', label: lang === 'ur' ? 'طالب علم' : 'Student' },
                   { key: 'className', label: lang === 'ur' ? 'جماعت' : 'Class' },
                   { key: 'amount', label: lang === 'ur' ? 'رقم' : 'Amount', numeric: true, render: (r) => <span className="num">{formatMoney(r.amount, lang)}</span> },

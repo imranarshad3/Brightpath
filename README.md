@@ -24,6 +24,12 @@ npm start
 
 Apply `supabase/schema.sql`, then the migrations in `supabase/migrations/`, in the Supabase SQL editor (the project has no direct Postgres credentials).
 
+For file attachments, also create these private Supabase Storage buckets (10 MB limit each):
+
+- `homework-submissions`
+- `homework-attachments`
+- `message-attachments`
+
 Seed a full demo campus (idempotent — safe to re-run):
 
 ```bash
@@ -33,9 +39,30 @@ npm run seed
 ## Tests
 
 ```bash
-npm test        # vitest: 51 unit + component tests
+npm test        # vitest: unit + component tests
 npx next lint   # eslint
 ```
+
+### End-to-end tests
+
+The Playwright suite runs against a hermetic in-memory harness. It starts its own
+`next dev` server on port `3137` with `E2E_TEST_MODE=1`, which swaps Clerk and
+Supabase for deterministic fixture adapters and an in-memory database. No Supabase
+project, Clerk keys, or external services are needed.
+
+```bash
+npx playwright install --with-deps chromium   # first run only
+npm run test:e2e
+```
+
+`E2E_TEST_MODE` is unset for production builds, so the test shims and reset route
+are inactive outside the E2E run. The suite covers role routing, admin CRUD,
+exams, messaging, homework attachments/submissions, fees/checkout/receipts,
+results/report cards, teacher marks/attendance, bulk CSV, and preferences.
+
+Live integration testing against a real deployment requires applying
+`supabase/migrations/20261218_feature_suite.sql`, creating the storage buckets
+listed above, and provisioning Clerk users whose profile roles are linked.
 
 ## Portals
 

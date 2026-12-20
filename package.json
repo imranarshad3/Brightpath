@@ -26,7 +26,8 @@
     "start": "next start",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed": "node scripts/seed-demo.mjs"
+    "seed": "node scripts/seed-demo.mjs",
+    "test:e2e": "playwright test"
   },
   "version": "1.0.0",
   "devDependencies": {

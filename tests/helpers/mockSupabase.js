@@ -223,6 +223,34 @@ export function createMockSupabase(initialTables = {}, options = {}) {
         if (state.selectOpts?.head && state.selectOpts?.count === 'exact') {
           return { data: null, count: totalCount, error: null };
         }
+        const relationFields = [];
+        const colsText = String(state.selectCols || '');
+        const relRe = /([a-zA-Z0-9_]+)\(([^)]*)\)/g;
+        let relMatch;
+        while ((relMatch = relRe.exec(colsText))) {
+          relationFields.push({ relation: relMatch[1], fields: relMatch[2].trim() || '*' });
+        }
+        if (relationFields.length) {
+          matched = matched.map((row) => {
+            const out = { ...row };
+            for (const rel of relationFields) {
+              const relatedTable = tables.get(rel.relation) || [];
+              const related = relatedTable.find((candidate) => candidate.id === row[`${rel.relation}_id`]);
+              if (!related) {
+                out[rel.relation] = null;
+              } else if (rel.fields === '*') {
+                out[rel.relation] = { ...related };
+              } else {
+                const picked = {};
+                for (const field of rel.fields.split(',').map((f) => f.trim()).filter(Boolean)) {
+                  picked[field] = related[field];
+                }
+                out[rel.relation] = picked;
+              }
+            }
+            return out;
+          });
+        }
         if (state.expectSingle === 'single') {
           if (matched.length !== 1) {
             return { data: null, error: { message: 'Row not found or multiple rows' } };
