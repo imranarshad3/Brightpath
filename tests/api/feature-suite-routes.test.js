@@ -37,6 +37,7 @@ import {
   PATCH as patchMessages,
 } from '@/app/api/messages/route';
 import { GET as getMessageAttachment } from '@/app/api/messages/attachment/route';
+import { PATCH as updateResult } from '@/app/api/results/[id]/route';
 import { GET as getCheckout, POST as postCheckout } from '@/app/api/fees/checkout/route';
 import { POST as confirmCheckout } from '@/app/api/fees/checkout/confirm/route';
 import { POST as stripeWebhook } from '@/app/api/fees/webhook/stripe/route';
@@ -578,6 +579,43 @@ describe('Feature suite API routes', () => {
       expect(deleted.status).toBe(200);
       expect(mockDb.tables.get('homework_attachments').some((a) => a.id === 'hwa-1')).toBe(false);
       expect(mockDb.tables.get('audit_logs').some((r) => r.action === 'homework.attachment_deleted')).toBe(true);
+    });
+  });
+
+  describe('Result gradebook updates', () => {
+    it('lets only the owning teacher or leadership update marks', async () => {
+      asUser(null);
+      expect(
+        (await updateResult(jsonReq('http://localhost/api/results/res-1', 'PATCH', { marks: 90 }), { params: { id: 'res-1' } })).status
+      ).toBe(401);
+
+      asUser('clerk_par');
+      const parentReq = jsonReq('http://localhost/api/results/res-1', 'PATCH', { marks: 90 });
+      expect((await updateResult(parentReq, { params: { id: 'res-1' } })).status).toBe(403);
+
+      asUser('clerk_tch2');
+      const nonOwnerReq = jsonReq('http://localhost/api/results/res-1', 'PATCH', { marks: 90 });
+      expect((await updateResult(nonOwnerReq, { params: { id: 'res-1' } })).status).toBe(403);
+
+      asUser('clerk_tch');
+      const ok = await updateResult(
+        jsonReq('http://localhost/api/results/res-1', 'PATCH', { marks: 98 }),
+        { params: { id: 'res-1' } }
+      );
+      expect(ok.status).toBe(200);
+      const body = await ok.json();
+      expect(body.result).toMatchObject({ id: 'res-1', marks: 98, grade: 'A+' });
+      expect(
+        mockDb.tables.get('audit_logs').some((r) => r.action === 'result.updated' && r.entity_id === 'res-1')
+      ).toBe(true);
+
+      asUser('clerk_adm');
+      const adminRes = await updateResult(
+        jsonReq('http://localhost/api/results/res-2', 'PATCH', { marks: 64 }),
+        { params: { id: 'res-2' } }
+      );
+      expect(adminRes.status).toBe(200);
+      expect((await adminRes.json()).result).toMatchObject({ id: 'res-2', marks: 64, grade: 'C' });
     });
   });
 

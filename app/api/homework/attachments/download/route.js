@@ -27,7 +27,7 @@ export async function GET(request) {
     }
     const { data: homework } = await db
       .from('homework')
-      .select('id, section, class_name, created_by')
+      .select('id, section, class_name, created_by, teacher_id')
       .eq('id', attachment.homework_id)
       .maybeSingle();
 
@@ -58,7 +58,7 @@ export async function GET(request) {
       if (!allowed) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
     if (profile.role === 'teacher' && homework) {
-      if (homework.created_by === profile.id) {
+      if (homework.created_by === profile.id || homework.teacher_id === profile.id) {
         // Owning teacher may download attachments from their own assignment.
       } else if (homework.class_name) {
         const { data: klass } = await db

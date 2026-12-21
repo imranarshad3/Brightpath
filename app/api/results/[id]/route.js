@@ -57,7 +57,7 @@ export async function PATCH(request, { params }) {
     const db = supabaseAdmin();
     const { data: existing, error: readError } = await db
       .from('results')
-      .select('id, total')
+      .select('id, total, student_id')
       .eq('id', id)
       .maybeSingle();
     if (readError) throw readError;

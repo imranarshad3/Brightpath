@@ -11,7 +11,7 @@ const STAFF_ROLES = new Set(['teacher', 'admin', 'principal']);
 async function loadHomework(db, id) {
   const { data, error } = await db
     .from('homework')
-    .select('id, section, class_name, subject, title, created_by')
+    .select('id, section, class_name, subject, title, created_by, teacher_id')
     .eq('id', id)
     .maybeSingle();
   if (error) throw error;
@@ -74,7 +74,9 @@ export async function POST(request, { params }) {
     if (!homework) {
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
-    if (profile.role === 'teacher' && homework.created_by && homework.created_by !== profile.id) {
+    const ownedByTeacher = homework.teacher_id === profile.id || homework.created_by === profile.id;
+    const hasOwner = Boolean(homework.teacher_id || homework.created_by);
+    if (profile.role === 'teacher' && hasOwner && !ownedByTeacher) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 
@@ -145,7 +147,9 @@ export async function DELETE(request, { params }) {
     if (!homework) {
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
-    if (profile.role === 'teacher' && homework.created_by && homework.created_by !== profile.id) {
+    const ownedByTeacher = homework.teacher_id === profile.id || homework.created_by === profile.id;
+    const hasOwner = Boolean(homework.teacher_id || homework.created_by);
+    if (profile.role === 'teacher' && hasOwner && !ownedByTeacher) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
     const { data: row, error: readError } = await db
