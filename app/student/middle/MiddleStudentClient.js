@@ -56,7 +56,6 @@ export default function MiddleStudentClient({ initialProfile, data }) {
     { id: 'homework', label: lang === 'ur' ? 'ہوم ورک' : 'Homework', icon: 'clipboard', count: myHomework.length },
     { id: 'lectures', label: lang === 'ur' ? 'ریکارڈڈ لیکچرز' : 'Lectures', icon: 'video', count: myLectures.length },
     { id: 'results', label: lang === 'ur' ? 'نتائج' : 'Results', icon: 'chart' },
-    { id: 'exams', label: lang === 'ur' ? 'ڈیٹ شیٹ' : 'Exam Schedule', icon: 'calendar' },
     { id: 'exams', label: lang === 'ur' ? 'ڈیٹ شیٹ' : 'Datesheet', icon: 'calendar' },
     { id: 'activities', label: lang === 'ur' ? 'سرگرمیاں' : 'Activities', icon: 'sparkles' },
   ];
