@@ -199,7 +199,7 @@ export function HomeView() {
             {ACADEMIC_SECTIONS.map((s) => (
               <article key={s.id} className={`program-card ${s.cls}`}>
                 <div className="program-photo">
-                  <img src={`/images/brightpath-home-${s.id}.webp`} alt="" width="660" height="440" loading="lazy" decoding="async" />
+                  <img src={`/images/school-${s.id}.webp`} alt="" width="768" height="512" loading="lazy" decoding="async" />
                 </div>
                 <div className="program-card-body">
                   <span className={`chip chip-${s.btn}`}>{tr(s.chip)}</span>
