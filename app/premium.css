@@ -5613,7 +5613,7 @@ html[dir="rtl"] .program-art { transform: none; }
 
 @media (prefers-reduced-motion: no-preference) {
   .hero-photo {
-    animation: classroom-photo-reveal 1.25s cubic-bezier(.22, 1, .36, 1) both;
+    animation: classroom-photo-reveal 2.4s cubic-bezier(.22, 1, .36, 1) both;
   }
 
   .program-card:focus-within .program-art {
@@ -5621,7 +5621,7 @@ html[dir="rtl"] .program-art { transform: none; }
   }
 
   @keyframes classroom-photo-reveal {
-    from { transform: scale(1.065); }
+    from { transform: scale(1.075) translate3d(-.5%, 1%, 0); }
     to { transform: scale(1); }
   }
 }
@@ -5643,8 +5643,22 @@ html[dir="rtl"] .program-art { transform: none; }
   text-wrap: balance;
 }
 .hero .hero-lead { max-inline-size: 43ch; }
-.hero .hero-photo-frame { overflow: hidden; }
-.hero .hero-photo { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.hero .hero-photo-frame {
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: clamp(14px, 2vw, 24px);
+}
+.hero .hero-photo-frame::before,
+.hero .hero-photo-frame::after { content: none; }
+.hero .hero-photo {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 0;
+  object-fit: cover;
+  object-position: center;
+  filter: none;
+}
 .hero .hero-cta { gap: .75rem; }
 .hero .hero-cta .btn { min-height: 48px; text-align: center; }
 
@@ -5661,10 +5675,10 @@ html[dir="rtl"] .program-art { transform: none; }
   aspect-ratio: auto;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
   color: var(--ink);
-  box-shadow: none;
+  box-shadow: 0 12px 24px -20px rgba(30, 23, 60, .4);
 }
 
 .programs .program-card::before,
@@ -5683,7 +5697,6 @@ html[dir="rtl"] .program-art { transform: none; }
 .programs .program-card .btn { min-height: 44px; }
 
 .program-photo {
-  order: -1;
   aspect-ratio: 3 / 2;
   overflow: hidden;
   background: var(--surface-2);
@@ -5696,7 +5709,7 @@ html[dir="rtl"] .program-art { transform: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .program-photo img { transition: transform 420ms var(--ease); }
+  .program-photo img { transition: transform 550ms var(--ease); }
   .program-card:focus-within .program-photo img { transform: scale(1.055); }
   .hero .hero-cta .btn:active,
   .programs .btn:active { transform: scale(.97); }

@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from './AppProvider';
 import { Badge, Button, Card, FormField, Input } from './ui';
@@ -58,6 +58,10 @@ export default function HomeworkAttachmentManager({ homework = [] }) {
   const [files, setFiles] = useState({});
   const [busyId, setBusyId] = useState('');
   const [items, setItems] = useState(homework);
+
+  useEffect(() => {
+    setItems(homework);
+  }, [homework]);
 
   const upload = async (hw) => {
     const file = files[hw.id];

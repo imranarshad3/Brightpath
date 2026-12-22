@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { settleFeeInvoice } from '@/lib/fees/settle';
-import { verifyStripeSignature } from '@/lib/payments/stripe';
+import { matchesStripeFeeSession, verifyStripeSignature } from '@/lib/payments/stripe';
 
 export const dynamic = 'force-dynamic';
 
@@ -79,17 +79,22 @@ export async function POST(request) {
       return NextResponse.json({ received: true, ignored: 'invoice_missing' });
     }
 
+    if (!matchesStripeFeeSession(object, payment, fee)) {
+      return NextResponse.json({ error: 'payment_mismatch' }, { status: 422 });
+    }
+
     const paidAt = new Date().toISOString();
     const reference =
       object.payment_intent || object.invoice || object.id || null;
 
-    await settleFeeInvoice({
+    const result = await settleFeeInvoice({
       db,
       fee,
       profile: null,
       method: 'Stripe Checkout',
       reference,
       paidAt,
+      providerPaymentId: object.payment_intent || null,
       gatewayMetadata: {
         provider: 'stripe',
         sessionId,
@@ -99,16 +104,10 @@ export async function POST(request) {
       auditAction: 'fee.gateway_paid',
     });
 
-    await db
-      .from('fee_payments')
-      .update({
-        status: 'Completed',
-        provider_payment_id: object.payment_intent || null,
-        paid_at: paidAt,
-        updated_at: paidAt,
-      })
-      .eq('id', payment.id);
-
+    if (result.alreadyPaid) {
+      if (!result.payment) return NextResponse.json({ error: 'invoice_already_settled' }, { status: 409 });
+      return NextResponse.json({ received: true, duplicate: true });
+    }
     return NextResponse.json({ received: true, settled: true, feeId: fee.id });
   } catch (err) {
     console.error('POST /api/fees/webhook/stripe', err);
