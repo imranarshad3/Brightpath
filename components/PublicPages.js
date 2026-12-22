@@ -124,14 +124,9 @@ export function HomeView() {
 
   return (
     <>
-      {/* ---------- Hero ---------- */}
       <section className="hero">
         <div className="hero-inner">
           <div className="hero-copy">
-            <span className="eyebrow">
-              <Icon name="star" size={13} />
-              <span>{t.home.eyebrow}</span>
-            </span>
             <h1 className="hero-title">
               {t.home.heroTitle.join(' ')}
             </h1>
@@ -173,13 +168,11 @@ export function HomeView() {
                 fetchPriority="high"
               />
             </figure>
-
           </div>
         </div>
       </section>
 
       <div className="container home-wide">
-        {/* ---------- Feature strip ---------- */}
         <div className="strip">
           {t.home.strip.map((label, i) => (
             <span key={label} className="strip-item">
@@ -191,22 +184,13 @@ export function HomeView() {
           ))}
         </div>
 
-        {/* ---------- Academic programmes ---------- */}
-        <section className="section programs">
+        <section className="section programs" aria-labelledby="programmes-title">
           <div className="programs-intro">
-            <span className="eyebrow">
-              <Icon name="star" size={14} />
-              <span>{t.home.programsEyebrow}</span>
-            </span>
-            <h2>
-              {t.home.programsTitle.map((line) => (
-                <span key={line} className="block">
-                  {line}
-                </span>
-              ))}
-            </h2>
-            <p>{t.home.programsDesc}</p>
-            <Link href="/courses" className="btn">
+            <div>
+              <h2 id="programmes-title">{t.home.programsTitle.join(' ')}</h2>
+              <p>{t.home.programsDesc}</p>
+            </div>
+            <Link href="/courses" className="btn btn-ghost">
               <span>{t.home.exploreAllCourses}</span>
               <Icon name="arrowRight" size={16} flipRtl />
             </Link>
@@ -221,7 +205,7 @@ export function HomeView() {
                   <span className={`chip chip-${s.btn}`}>{tr(s.chip)}</span>
                   <h3>{tr(s.title)}</h3>
                   <p className="program-tagline">{tr(s.tagline)}</p>
-                  <Link href={s.href} className={`btn btn-sm btn-${s.btn}`}>
+                  <Link href={s.href} className="btn btn-sm btn-ghost" aria-label={`${t.home.learnMore} · ${tr(s.title)}`}>
                     <span>{t.home.learnMore}</span>
                     <Icon name="arrowRight" size={14} flipRtl />
                   </Link>

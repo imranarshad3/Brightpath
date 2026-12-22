@@ -594,20 +594,6 @@ html[data-theme='dark'] .topbar { opacity: 0.95; }
   -webkit-mask-image: none;
 }
 
-.hero-blob {
-  position: absolute;
-  z-index: -1;
-  inset: 12% -8% -10% 10%;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 50% 50%,
-    rgba(167, 139, 250, 0.34),
-    rgba(167, 139, 250, 0.12) 52%,
-    transparent 72%
-  );
-  filter: blur(6px);
-}
-
 .hero-photo-frame {
   position: relative;
   margin: 0;
@@ -5636,6 +5622,13 @@ html[dir="rtl"] .program-art { transform: none; }
   }
 }
 
+.hero .hero-inner {
+  gap: clamp(1.5rem, 4vw, 4rem);
+  max-width: 1380px;
+}
+.hero .hero-art { min-width: 0; padding: 0; }
+.hero .hero-art::before { content: none; }
+
 .hero .hero-title {
   max-inline-size: 15ch;
   font-size: clamp(2.45rem, 4.25vw, 4.65rem);
@@ -5660,7 +5653,12 @@ html[dir="rtl"] .program-art { transform: none; }
   filter: none;
 }
 .hero .hero-cta { gap: .75rem; }
-.hero .hero-cta .btn { min-height: 48px; text-align: center; }
+.hero .hero-cta .btn {
+  min-height: 48px;
+  padding-inline: clamp(1rem, 2vw, 1.5rem);
+  border-radius: 10px;
+  text-align: center;
+}
 
 .hero-cta .btn:focus-visible,
 .programs .btn:focus-visible {
@@ -5668,9 +5666,26 @@ html[dir="rtl"] .program-art { transform: none; }
   outline-offset: 3px;
 }
 
+.home-wide .programs {
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 2rem);
+}
+.programs .programs-intro {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1rem 2rem;
+  max-width: none;
+  padding-block-start: clamp(1.25rem, 3vw, 2.5rem);
+  border-block-start: 1px solid var(--border);
+}
+.programs .programs-intro p { max-inline-size: 57ch; margin-block-end: 0; }
+
 .programs .program-card {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   min-width: 0;
   aspect-ratio: auto;
   padding: 0;
@@ -5687,14 +5702,15 @@ html[dir="rtl"] .program-art { transform: none; }
 
 .programs .program-card-body {
   flex: 1;
-  gap: .5rem;
+  gap: .75rem;
   width: auto;
   height: auto;
   padding: clamp(.875rem, 1.8vw, 1.375rem);
 }
 .programs .program-card h3 { color: var(--ink); }
 .programs .program-card p { color: var(--muted); }
-.programs .program-card .btn { min-height: 44px; }
+.programs .program-card .btn { min-height: 44px; border-radius: 8px; }
+.programs .program-card .program-tagline { margin-block-end: .375rem; }
 
 .program-photo {
   aspect-ratio: 3 / 2;
