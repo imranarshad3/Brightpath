@@ -51,6 +51,10 @@ test.describe('admin portal', () => {
   });
 
   test('creates, edits, and deletes a student record', async ({ page }) => {
+    // The first edit can trigger compilation of the dynamic profile route.
+    test.setTimeout(100_000);
+    const expectSaveToast = expect.configure({ timeout: 30_000 });
+    const toast = page.getByTestId('toast');
     await page.getByRole('button', { name: 'Add Student', exact: true }).first().click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Enroll New Student' })).toBeVisible();
@@ -60,7 +64,7 @@ test.describe('admin portal', () => {
     await dialog.locator('#st-par').fill('Test Parent');
     await dialog.locator('#st-ph').fill('03001234567');
     await dialog.getByRole('button', { name: 'Save Student', exact: true }).click();
-    await expectToast(page, 'Enrolled Test Student');
+    await expectSaveToast(toast).toContainText('Enrolled Test Student');
 
     await clickTab(page, 'Students');
     await page.getByPlaceholder('Search student, ID, parent…').fill('Test Student');
@@ -71,14 +75,14 @@ test.describe('admin portal', () => {
     await expect(editDialog.getByRole('heading', { name: 'Edit Student Record' })).toBeVisible();
     await editDialog.locator('#st-name').fill('Test Student Updated');
     await editDialog.getByRole('button', { name: 'Save Student', exact: true }).click();
-    await expectToast(page, 'Updated Test Student Updated');
+    await expectSaveToast(toast).toContainText('Updated Test Student Updated');
     await expect(page.getByRole('cell', { name: 'Test Student Updated', exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Delete Test Student Updated', exact: true }).click();
     const confirm = page.getByRole('dialog');
     await expect(confirm.getByRole('heading', { name: 'Remove Student Record?' })).toBeVisible();
     await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
-    await expectToast(page, 'Removed Test Student Updated');
+    await expectSaveToast(toast).toContainText('Removed Test Student Updated');
     await expect(page.getByRole('cell', { name: 'Test Student Updated', exact: true })).toHaveCount(0);
   });
 
