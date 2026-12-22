@@ -1,7 +1,7 @@
 import { SignIn } from '@clerk/nextjs';
 import SignInPortalPicker from '@/components/SignInPortalPicker';
-
-import AuthArtwork, { authAppearance } from "@/components/AuthArtwork";
+import { authAppearance } from '@/components/AuthArtwork';
+import './sign-in.css';
 
 export const metadata = {
   title: 'Sign in — BrightPath School',
@@ -10,14 +10,8 @@ export const metadata = {
 
 export default function SignInPage() {
   return (
-    <div className="auth-shell">
-      <div className="auth-story">
-        <SignInPortalPicker />
-        <AuthArtwork src="/images/brightpath-home-hero.webp" />
-      </div>
-      <div className="auth-panel">
-        <SignIn appearance={authAppearance} />
-      </div>
-    </div>
+    <SignInPortalPicker>
+      <SignIn appearance={authAppearance} />
+    </SignInPortalPicker>
   );
 }

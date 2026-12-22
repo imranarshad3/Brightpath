@@ -12,32 +12,41 @@ const portals = [
   ['accountant', 'Accountant', 'اکاؤنٹنٹ', 'Manage invoices, payments and receipts.', 'انوائسز، ادائیگیوں اور رسیدوں کا انتظام کریں۔'],
 ];
 
-export default function SignInPortalPicker() {
+export default function SignInPortalPicker({ children }) {
   const { lang } = useApp();
   const ur = lang === 'ur';
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const [portal, setPortal] = useState('student');
-  const currentPortal = portals.find(([id]) => id === portal);
+  const [, label, urLabel, description, urDescription] = portals.find(([id]) => id === portal);
 
   return (
-    <div className="auth-intro">
-      <p className="auth-story-title">{ur ? 'برائٹ پاتھ میں خوش آمدید' : 'Welcome to BrightPath'}</p>
-      <fieldset className="auth-portal-picker" disabled={!ready} aria-describedby="auth-portal-note">
-        <legend>{ur ? 'اپنا پورٹل منتخب کریں' : 'Choose your portal'}</legend>
-        <div className="auth-portal-options">
-          {portals.map(([id, en, urLabel]) => (
-            <label key={id} className="auth-portal-option">
-              <input type="radio" name="portal" value={id} checked={portal === id} onChange={() => setPortal(id)} />
-              <span>{ur ? urLabel : en}</span>
-            </label>
-          ))}
-        </div>
-        <p className="auth-portal-description" aria-live="polite">
-          {currentPortal[ur ? 4 : 3]}
-        </p>
-        <p id="auth-portal-note">{ur ? 'اپنے اسکول اکاؤنٹ سے سائن ان کریں۔ آپ کا اکاؤنٹ طے کرتا ہے کہ کون سا پورٹل کھلے گا۔' : 'Sign in with your school account. Your account determines which portal opens.'}</p>
-      </fieldset>
+    <div className="portal-sign-in" lang={lang} dir={ur ? 'rtl' : 'ltr'}>
+      <header className="portal-sign-in-header">
+        <fieldset disabled={!ready} aria-describedby="portal-sign-in-note">
+          <legend>{ur ? 'اپنا پورٹل منتخب کریں' : 'Choose your portal'}</legend>
+          <div className="portal-sign-in-options">
+            {portals.map(([id, name, nameUr]) => (
+              <label key={id}>
+                <input type="radio" name="portal" value={id} checked={portal === id} onChange={() => setPortal(id)} />
+                <span>{ur ? nameUr : name}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </header>
+      <div className="portal-sign-in-body">
+        <section className="portal-sign-in-card" aria-labelledby="portal-sign-in-title">
+          <div className="portal-sign-in-context">
+            <div aria-live="polite" aria-atomic="true">
+              <h1 id="portal-sign-in-title">{ur ? `پورٹل برائے ${urLabel}` : `${label} portal`}</h1>
+              <p>{ur ? urDescription : description}</p>
+            </div>
+            <p id="portal-sign-in-note">{ur ? 'آپ کا اسکول اکاؤنٹ طے کرتا ہے کہ کون سا پورٹل کھلے گا۔' : 'Your school account determines which portal opens.'}</p>
+          </div>
+          {children}
+        </section>
+      </div>
     </div>
   );
 }
