@@ -1,31 +1,25 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
 import { useApp } from '../../../components/AppProvider';
 import Icon from '../../../components/Icons';
-import { BadgeIllustration, ProgramKid } from '../../../components/Illustrations';
+import { ProgramKid } from '../../../components/Illustrations';
 import DashboardLayout from '../../../components/DashboardLayout';
 import { Badge, Card, ProgressBar } from '../../../components/ui';
 import StudentHomeworkWork from '../../../components/StudentHomeworkWork';
 import ExamSchedulePanel from '../../../components/ExamSchedulePanel';
 import { useProfile } from '../../../lib/useProfile';
-import { formatDate } from '@/lib/format';
+import './primary.css';
 
 export default function PrimaryStudentClient({ initialProfile, data }) {
-  const { lang, tr } = useApp();
+  const { lang } = useApp();
   const { profile } = useProfile(initialProfile);
   const quests = data?.homework || [];
 
   const displayName = profile?.full_name || (lang === 'ur' ? 'طالب علم' : 'Student');
-  const displayClass = profile?.class_name
-    ? `${profile.class_name} (${lang === 'ur' ? 'پرائمری' : 'Primary'})`
-    : (lang === 'ur' ? 'پرائمری سیکشن (PG – جماعت 4)' : 'Primary (PG – Class 4)');
-
-  const myQuests = quests;
-  const pendingCount = myQuests.filter((q) => q.status !== 'Submitted').length;
+  const pendingCount = quests.filter((q) => q.status !== 'Submitted').length;
   const stars = Math.max(
     Number(data?.stars) || 0,
-    myQuests.reduce((sum, q) => sum + (q.status === 'Submitted' ? q.stars || 0 : 0), 0)
+    quests.reduce((sum, q) => sum + (q.status === 'Submitted' ? q.stars || 0 : 0), 0)
   );
 
   const results = data?.results || [];
@@ -45,114 +39,102 @@ export default function PrimaryStudentClient({ initialProfile, data }) {
   })();
 
   return (
-    <DashboardLayout profile={profile} who={displayName} className="student-home">
-          <div className="dash-hero">
-            <span className="dash-eyebrow">
-              {lang === 'ur'
-                ? `پرائمری سیکشن · ${profile?.class_name || 'کلاس نام دستیاب نہیں'}`
-                : `Primary Section · ${profile?.class_name || 'Class not assigned'}`}
-            </span>
-            <h1>{lang === 'ur' ? `السلام علیکم، ${displayName.split(' ')[0]} 👋` : `Assalam o Alaikum, ${displayName.split(' ')[0]} 👋`}</h1>
-            <p>{lang === 'ur' ? 'سیکھتے رہیں اور آگے بڑھتے رہیں!' : 'Keep learning and growing!'}</p>
-            <span className="streak-pill">
-              <Icon name="star" size={15} />
-              {lang === 'ur' ? `${stars} ستارے` : `${stars} stars earned`}
-            </span>
-            <div className="kid-portrait">
-              <ProgramKid section="primary" />
-            </div>
-          </div>
+    <DashboardLayout profile={profile} who={displayName} className="student-home student-primary">
+      <div className="dash-hero">
+        <span className="dash-eyebrow">
+          {lang === 'ur'
+            ? `پرائمری سیکشن · ${profile?.class_name || 'کلاس نام دستیاب نہیں'}`
+            : `Primary Section · ${profile?.class_name || 'Class not assigned'}`}
+        </span>
+        <h1>{lang === 'ur' ? `السلام علیکم، ${displayName.split(' ')[0]} 👋` : `Assalam o Alaikum, ${displayName.split(' ')[0]} 👋`}</h1>
+        <p>{lang === 'ur' ? 'سیکھتے رہیں اور آگے بڑھتے رہیں!' : 'Keep learning and growing!'}</p>
+        <span className="streak-pill">
+          <Icon name="star" size={15} />
+          {lang === 'ur' ? `${stars} ستارے` : `${stars} stars earned`}
+        </span>
+        <div className="kid-portrait">
+          <ProgramKid section="primary" />
+        </div>
+      </div>
 
-          <div className="quick-tiles-5" style={{ marginBottom: 20 }}>
-            <Link href="/courses" className="tile-btn tb-blue">
-              <Icon name="book" size={30} />
-              <span>{lang === 'ur' ? 'آج کا سبق' : "Today's Lesson"}</span>
-            </Link>
-            <a href="#quests" className="tile-btn tb-green">
-              <Icon name="home" size={30} />
-              <span>{lang === 'ur' ? 'ہوم ورک' : 'Homework'}</span>
-            </a>
-            <Link href="/quiz" className="tile-btn tb-amber">
-              <Icon name="award" size={30} />
-              <span>{lang === 'ur' ? 'کوئز' : 'Quiz'}</span>
-            </Link>
-            <Link href="/student/attendance" className="tile-btn tb-purple">
-              <Icon name="calendar" size={30} />
-              <span>{lang === 'ur' ? 'میری حاضری' : 'My Attendance'}</span>
-            </Link>
-            <Link href="/results" className="tile-btn tb-pink">
-              <Icon name="chart" size={30} />
-              <span>{lang === 'ur' ? 'میرا نتیجہ' : 'My Result'}</span>
-            </Link>
-          </div>
+      <nav className="quick-tiles-5" aria-label={lang === 'ur' ? 'طالب علم کے فوری لنکس' : 'Student shortcuts'}>
+        <Link href="/courses" className="tile-btn tb-blue">
+          <Icon name="book" size={30} />
+          <span>{lang === 'ur' ? 'آج کا سبق' : "Today's Lesson"}</span>
+        </Link>
+        <a href="#quests" className="tile-btn tb-green">
+          <Icon name="home" size={30} />
+          <span>{lang === 'ur' ? 'ہوم ورک' : 'Homework'}</span>
+        </a>
+        <Link href="/quiz" className="tile-btn tb-amber">
+          <Icon name="award" size={30} />
+          <span>{lang === 'ur' ? 'کوئز' : 'Quiz'}</span>
+        </Link>
+        <Link href="/student/attendance" className="tile-btn tb-purple">
+          <Icon name="calendar" size={30} />
+          <span>{lang === 'ur' ? 'میری حاضری' : 'My Attendance'}</span>
+        </Link>
+        <Link href="/results" className="tile-btn tb-pink">
+          <Icon name="chart" size={30} />
+          <span>{lang === 'ur' ? 'میرا نتیجہ' : 'My Result'}</span>
+        </Link>
+      </nav>
 
-          <div className="cheer-strip">
-            <span className="cheer-star"><Icon name="star" size={26} /></span>
-            <div>
-              <strong>
-                {myQuests.length === 0
-                  ? (lang === 'ur' ? 'ابھی کوئی ہوم ورک نہیں' : 'No homework assigned yet')
-                  : pendingCount > 0
-                    ? (lang === 'ur' ? `${pendingCount} کام باقی ہیں` : `${pendingCount} task${pendingCount === 1 ? '' : 's'} still pending`)
-                    : (lang === 'ur' ? 'تمام کام مکمل!' : 'All tasks submitted!')}
-              </strong>
-              <p>
-                {lang === 'ur'
-                  ? 'ہوم ورک مکمل کرنے پر ستارے ملیں گے۔'
-                  : 'Complete homework tasks to earn stars in your rewards.'}
+      <div className="cheer-strip">
+        <span className="cheer-star"><Icon name="star" size={26} /></span>
+        <div>
+          <strong>
+            {quests.length === 0
+              ? (lang === 'ur' ? 'ابھی کوئی ہوم ورک نہیں' : 'No homework assigned yet')
+              : pendingCount > 0
+                ? (lang === 'ur' ? `${pendingCount} کام باقی ہیں` : `${pendingCount} task${pendingCount === 1 ? '' : 's'} still pending`)
+                : (lang === 'ur' ? 'تمام کام مکمل!' : 'All tasks submitted!')}
+          </strong>
+          <p>
+            {lang === 'ur'
+              ? 'ہوم ورک مکمل کرنے پر ستارے ملیں گے۔'
+              : 'Complete homework tasks to earn stars in your rewards.'}
+          </p>
+        </div>
+        <Link href="/rewards" className="btn btn-sm">
+          {lang === 'ur' ? 'انعامات دیکھیں' : 'View Rewards'} <Icon name="arrowRight" size={14} />
+        </Link>
+      </div>
+
+      <div className="primary-learning">
+        <Card id="quests" className="primary-panel">
+          <div className="card-head">
+            <h2>{lang === 'ur' ? 'آج کے مزے دار کام (Quests)' : "Today's Learning Quests"}</h2>
+            <Badge tone="purple">{pendingCount} {lang === 'ur' ? 'باقی' : 'pending'}</Badge>
+          </div>
+          <StudentHomeworkWork items={quests} />
+        </Card>
+
+        <Card className="primary-panel">
+          <h2>
+            {lang === 'ur' ? 'میرے درج شدہ نمبر' : 'My Recorded Marks'}
+          </h2>
+          <div className="list-stack">
+            {!subjectProgress.length && (
+              <p className="primary-marks-empty">
+                <Icon name="chart" size={22} />
+                {lang === 'ur' ? 'ابھی کوئی نتیجہ درج نہیں ہوا۔' : 'No results have been recorded yet.'}
               </p>
-            </div>
-            <Link href="/rewards" className="btn btn-sm">
-              {lang === 'ur' ? 'انعامات دیکھیں' : 'View Rewards'} <Icon name="arrowRight" size={14} />
-            </Link>
+            )}
+            {subjectProgress.map((s) => (
+              <ProgressBar
+                key={s.key}
+                value={s.pct}
+                label={s.subject}
+              />
+            ))}
           </div>
+        </Card>
+      </div>
 
-          <div className="split-2">
-            <Card id="quests">
-              <div className="card-head">
-                <h3>{lang === 'ur' ? 'آج کے مزے دار کام (Quests)' : "Today's Learning Quests"}</h3>
-                <Badge tone="purple">{pendingCount} {lang === 'ur' ? 'باقی' : 'pending'}</Badge>
-              </div>
-              <StudentHomeworkWork items={myQuests} />
-            </Card>
-
-            <Card>
-              <h3 style={{ marginBottom: 14 }}>
-                {lang === 'ur' ? 'میرے درج شدہ نمبر' : 'My Recorded Marks'}
-              </h3>
-              <div className="list-stack">
-                {!subjectProgress.length && (
-                  <p style={{ color: 'var(--muted)', margin: 0 }}>
-                    {lang === 'ur' ? 'ابھی کوئی نتیجہ درج نہیں ہوا۔' : 'No results have been recorded yet.'}
-                  </p>
-                )}
-                {subjectProgress.map((s) => (
-                  <ProgressBar
-                    key={s.key}
-                    value={s.pct}
-                    label={s.subject}
-                  />
-                ))}
-              </div>
-              <div className="badge-panel">
-                <BadgeIllustration earned={stars > 0} />
-                <div>
-                  <strong>
-                    {lang === 'ur' ? `${stars} ستارے حاصل` : `${stars} stars earned`}
-                  </strong>
-                  <p style={{ fontSize: '0.84rem' }}>
-                    {stars > 0
-                      ? (lang === 'ur' ? 'مزید ستاروں کے لیے نئے ہوم ورک مکمل کریں۔' : 'Complete more homework tasks to earn additional stars.')
-                      : (lang === 'ur' ? 'پہلا ستارہ جیتنے کے لیے ہوم ورک جمع کرائیں۔' : 'Submit a homework task to earn your first stars.')}
-                  </p>
-                </div>
-              </div>
-            </Card>
-          </div>
-
-          <div style={{ marginTop: 20 }}>
-            <ExamSchedulePanel initialExams={data?.exams || []} canManage={false} />
-          </div>
+      <div className="primary-exams">
+        <ExamSchedulePanel initialExams={data?.exams || []} canManage={false} />
+      </div>
     </DashboardLayout>
   );
 }
