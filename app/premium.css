@@ -5674,7 +5674,7 @@ html[dir="rtl"] .program-art { transform: none; }
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: end;
+  align-items: flex-end;
   gap: 1rem 2rem;
   max-width: none;
   padding-block-start: clamp(1.25rem, 3vw, 2.5rem);
