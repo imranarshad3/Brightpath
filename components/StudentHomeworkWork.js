@@ -142,7 +142,7 @@ export default function StudentHomeworkWork({ items = [], emptyLabel, onUpdated 
         const done = row.status === 'Submitted';
         const attachments = row.attachments || [];
         return (
-          <div key={row.id} className="portal-soft" style={{ padding: 14 }}>
+          <div key={row.id} className="portal-soft homework-item" style={{ padding: 14 }}>
             <div className="row-item" style={{ alignItems: 'flex-start', gap: 10 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <strong>
@@ -194,7 +194,7 @@ export default function StudentHomeworkWork({ items = [], emptyLabel, onUpdated 
                 )}
               </div>
 
-              <div className="actions-row" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <div className="actions-row homework-actions" style={{ justifyContent: 'var(--homework-actions-align, flex-end)' }}>
                 <Badge tone={done ? 'green' : 'amber'}>{statusLabel(row.status, lang)}</Badge>
                 {done ? (
                   <Button size="sm" variant="ghost" disabled={busyId === row.id} onClick={() => undo(row)}>

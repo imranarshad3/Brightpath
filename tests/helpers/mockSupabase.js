@@ -355,6 +355,46 @@ export function createMockSupabase(initialTables = {}, options = {}) {
     tables,
     calls,
     storageUploads,
+    async rpc(name, args) {
+      calls.push({ action: 'rpc', name, args });
+      const fail = (message) => ({ data: null, error: { message } });
+      if (name !== 'settle_fee_invoice') return fail('Unknown RPC');
+      const fee = ensureTable('fees').find((row) => row.id === args.p_fee_id);
+      if (!fee || fee.student_id !== args.p_student_id || Number(fee.amount) !== args.p_amount) {
+        return fail('invoice_changed');
+      }
+      const payment = args.p_session_id
+        ? ensureTable('fee_payments').find((row) => row.provider_session_id === args.p_session_id && row.provider === 'stripe')
+        : null;
+      if (args.p_session_id && (!payment || payment.fee_id !== fee.id ||
+          payment.student_id !== fee.student_id || Number(payment.amount) !== args.p_amount)) {
+        return fail('payment_invoice_mismatch');
+      }
+      if (fee.status === 'Paid' || payment?.status === 'Completed') {
+        return { data: { alreadyPaid: true, fee: { ...fee }, payment: payment && { ...payment } }, error: null };
+      }
+      const error = errors['fee_transactions:insert'] || errors['fees:update'] ||
+        (payment && errors['fee_payments:update']);
+      if (error) return { data: null, error };
+      const transaction = {
+        id: `fee_transactions-${seq++}`,
+        fee_id: fee.id,
+        student_id: fee.student_id,
+        amount: args.p_amount,
+        method: args.p_method,
+        reference: args.p_reference,
+        status: 'Completed',
+        paid_at: args.p_paid_at,
+      };
+      ensureTable('fee_transactions').push(transaction);
+      Object.assign(fee, { status: 'Paid', paid_at: args.p_paid_at });
+      if (payment) Object.assign(payment, {
+        status: 'Completed',
+        paid_at: args.p_paid_at,
+        provider_payment_id: args.p_provider_payment_id,
+      });
+      return { data: { alreadyPaid: false, fee: { ...fee }, transaction, payment: payment && { ...payment } }, error: null };
+    },
     from: (tableName) => makeBuilder(tableName),
     storage: {
       from: (bucket) => ({

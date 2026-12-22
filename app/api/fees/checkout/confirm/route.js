@@ -3,7 +3,7 @@ import { getCurrentProfile } from '@/lib/auth';
 import { FINANCE_ROLES } from '@/lib/permissions';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { settleFeeInvoice } from '@/lib/fees/settle';
-import { isStripeConfigured, retrieveStripeCheckoutSession } from '@/lib/payments/stripe';
+import { matchesStripeFeeSession, isStripeConfigured, retrieveStripeCheckoutSession } from '@/lib/payments/stripe';
 
 export const dynamic = 'force-dynamic';
 
@@ -85,32 +85,28 @@ export async function POST(request) {
       return NextResponse.json({ error: 'invoice_not_found' }, { status: 404 });
     }
 
+    if (!matchesStripeFeeSession(session, payment, fee)) {
+      return NextResponse.json({ error: 'payment_mismatch' }, { status: 422 });
+    }
+
     const paidAt = new Date().toISOString();
-    await settleFeeInvoice({
+    const result = await settleFeeInvoice({
       db,
       fee,
       profile,
       method: 'Stripe Checkout',
       reference: session.payment_intent || session.id,
       paidAt,
+      providerPaymentId: session.payment_intent || null,
       gatewayMetadata: { provider: 'stripe', sessionId: session.id, verifiedVia: 'confirm' },
       request,
       auditAction: 'fee.gateway_paid',
     });
 
-    const { data: updatedPayment } = await db
-      .from('fee_payments')
-      .update({
-        status: 'Completed',
-        provider_payment_id: session.payment_intent || null,
-        paid_at: paidAt,
-        updated_at: paidAt,
-      })
-      .eq('id', payment.id)
-      .select()
-      .maybeSingle();
-
-    return NextResponse.json({ status: 'Completed', payment: updatedPayment || payment });
+    if (!result.payment) {
+      return NextResponse.json({ error: 'invoice_already_settled' }, { status: 409 });
+    }
+    return NextResponse.json({ status: 'Completed', payment: result.payment });
   } catch (err) {
     console.error('POST /api/fees/checkout/confirm', err);
     return NextResponse.json({ error: 'confirm_failed' }, { status: 500 });

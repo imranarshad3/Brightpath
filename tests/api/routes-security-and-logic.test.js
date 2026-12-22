@@ -252,6 +252,20 @@ describe('API route security, RBAC & logic verification', () => {
     }))).status).toBe(409); // already Paid above
   });
 
+  it.each([8499.99, 8500.01])('BP-167 rejects a fee transaction for %s without settling the invoice', async (amount) => {
+    clerkMocks.auth.mockResolvedValue({ userId: 'clerk_acc1' });
+    const before = mockDb.tables.get('fee_transactions').length;
+    const response = await postFeeTransaction(jsonReq('http://localhost/api/fee-transactions', 'POST', {
+      fee_id: 'fee-1',
+      student_id: 'stu-1',
+      amount,
+      method: 'Cash',
+    }));
+    expect(response.status).toBe(422);
+    expect(mockDb.tables.get('fee_transactions')).toHaveLength(before);
+    expect(mockDb.tables.get('fees').find((fee) => fee.id === 'fee-1').status).toBe('Pending');
+  });
+
   it('homework routes enforce section matching, upload validation, and safe extensions', async () => {
     clerkMocks.auth.mockResolvedValue({ userId: 'clerk_stu1' }); // primary student
 

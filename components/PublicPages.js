@@ -124,14 +124,9 @@ export function HomeView() {
 
   return (
     <>
-      {/* ---------- Hero ---------- */}
       <section className="hero">
         <div className="hero-inner">
           <div className="hero-copy">
-            <span className="eyebrow">
-              <Icon name="star" size={13} />
-              <span>{t.home.eyebrow}</span>
-            </span>
             <h1 className="hero-title">
               {t.home.heroTitle.join(' ')}
             </h1>
@@ -162,24 +157,22 @@ export function HomeView() {
             </div>
           </div>
           <div className="hero-art">
-            <span className="hero-blob" aria-hidden="true" />
             <figure className="hero-photo-frame">
               <img
-                src="/images/school-classroom.webp"
+                src="/images/brightpath-home-hero.webp"
                 alt={ur ? 'جماعت میں ماڈل بناتے طلبہ کی تمثیلی تصویر' : 'Illustration of pupils building a model in class'}
                 className="hero-photo"
                 width="768"
                 height="512"
                 loading="eager"
+                fetchPriority="high"
               />
             </figure>
-
           </div>
         </div>
       </section>
 
       <div className="container home-wide">
-        {/* ---------- Feature strip ---------- */}
         <div className="strip">
           {t.home.strip.map((label, i) => (
             <span key={label} className="strip-item">
@@ -191,22 +184,13 @@ export function HomeView() {
           ))}
         </div>
 
-        {/* ---------- Academic programmes ---------- */}
-        <section className="section programs">
+        <section className="section programs" aria-labelledby="programmes-title">
           <div className="programs-intro">
-            <span className="eyebrow">
-              <Icon name="star" size={14} />
-              <span>{t.home.programsEyebrow}</span>
-            </span>
-            <h2>
-              {t.home.programsTitle.map((line) => (
-                <span key={line} className="block">
-                  {line}
-                </span>
-              ))}
-            </h2>
-            <p>{t.home.programsDesc}</p>
-            <Link href="/courses" className="btn">
+            <div>
+              <h2 id="programmes-title">{t.home.programsTitle.join(' ')}</h2>
+              <p>{t.home.programsDesc}</p>
+            </div>
+            <Link href="/courses" className="btn btn-ghost">
               <span>{t.home.exploreAllCourses}</span>
               <Icon name="arrowRight" size={16} flipRtl />
             </Link>
@@ -214,17 +198,17 @@ export function HomeView() {
           <div className="programs-cards">
             {ACADEMIC_SECTIONS.map((s) => (
               <article key={s.id} className={`program-card ${s.cls}`}>
+                <div className="program-photo">
+                  <img src={`/images/brightpath-home-${s.id}.webp`} alt="" width="660" height="440" loading="lazy" decoding="async" />
+                </div>
                 <div className="program-card-body">
                   <span className={`chip chip-${s.btn}`}>{tr(s.chip)}</span>
                   <h3>{tr(s.title)}</h3>
                   <p className="program-tagline">{tr(s.tagline)}</p>
-                  <Link href={s.href} className={`btn btn-sm btn-${s.btn}`}>
+                  <Link href={s.href} className="btn btn-sm btn-ghost" aria-label={`${t.home.learnMore} · ${tr(s.title)}`}>
                     <span>{t.home.learnMore}</span>
                     <Icon name="arrowRight" size={14} flipRtl />
                   </Link>
-                </div>
-                <div className="program-photo">
-                  <img src={`/images/school-${s.id}.webp`} alt="" width="768" height="512" loading="lazy" />
                 </div>
               </article>
             ))}

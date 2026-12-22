@@ -1,0 +1,209 @@
+.student-primary .dash-main {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+.student-home.student-primary .quick-tiles-5 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-block-end: 20px;
+}
+
+.student-home.student-primary .quick-tiles-5 > :last-child {
+  grid-column: 1 / -1;
+}
+
+.student-home.student-primary .tile-btn {
+  min-block-size: 88px;
+  padding: 12px 8px;
+  gap: 7px;
+  border-color: var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: none;
+  line-height: 1.3;
+}
+
+.student-home.student-primary .tile-btn::before {
+  content: none;
+}
+
+.student-home.student-primary .tile-btn svg {
+  width: 20px;
+  height: 20px;
+  padding: 9px;
+  border-radius: 11px;
+}
+
+.student-primary :is(.tile-btn, .cheer-strip .btn, .homework-item :is(button, input)):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.student-primary .cheer-strip .btn {
+  min-block-size: 44px;
+}
+
+.primary-learning {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.student-primary .dash :is(.primary-panel, .primary-exams > .card) {
+  min-inline-size: 0;
+  padding: clamp(14px, 3cqi, 24px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.student-primary .primary-panel h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.student-primary .primary-panel > :is(h2, .card-head) {
+  margin-block-end: 14px;
+}
+
+.student-primary .primary-panel .card-head {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.student-primary #quests {
+  scroll-margin-block-start: 100px;
+}
+
+.student-primary .dash .primary-panel .list-stack {
+  gap: 10px;
+}
+
+.student-primary .dash .homework-item {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.student-primary .dash .homework-item > .row-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  overflow-wrap: anywhere;
+}
+
+.student-primary .homework-item .homework-actions {
+  justify-self: stretch;
+  display: grid;
+  --homework-actions-align: stretch;
+  justify-items: start;
+  gap: 8px 12px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--border);
+}
+
+.student-primary .homework-actions label {
+  min-inline-size: 0;
+  inline-size: 100%;
+  flex-wrap: wrap;
+}
+
+.student-primary .homework-actions input[type='file'] {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  font: inherit;
+}
+
+.student-primary .homework-actions input::file-selector-button {
+  min-block-size: 44px;
+  margin-inline-end: 6px;
+  padding-inline: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.student-primary .homework-item .btn {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.student-primary .homework-actions > .btn {
+  justify-self: stretch;
+}
+
+.student-primary .primary-marks-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.student-primary .primary-marks-empty svg {
+  flex: none;
+}
+
+.student-primary .primary-exams {
+  margin-block-start: 16px;
+}
+
+@container (min-width: 32rem) {
+  .student-home.student-primary .quick-tiles-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .student-home.student-primary .quick-tiles-5 > :last-child {
+    grid-column: auto;
+  }
+
+  .student-primary .homework-item .homework-actions {
+    display: flex;
+    align-items: center;
+  }
+
+  .student-primary .homework-actions label {
+    flex: 1 1 160px;
+    inline-size: auto;
+  }
+
+  .student-primary .homework-actions input[type='file'] {
+    inline-size: min(100%, 180px);
+  }
+
+  .student-primary .homework-actions > .btn {
+    margin-inline-start: auto;
+  }
+}
+
+@container (min-width: 47rem) {
+  .primary-learning {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-home.student-primary .tile-btn {
+    transition: none;
+    transform: none;
+  }
+}

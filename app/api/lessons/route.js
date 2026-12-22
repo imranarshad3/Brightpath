@@ -39,7 +39,7 @@ export async function POST(request) {
       .from('courses')
       .select('id')
       .eq('section', section)
-      .ilike('title', subject)
+      .eq('title', subject)
       .maybeSingle();
 
     if (!course) {

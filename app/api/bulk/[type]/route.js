@@ -299,12 +299,8 @@ export async function POST(request, { params }) {
       }
     } else {
       const resolveStudent = (value) => {
-        if (value.student_id && byId.has(value.student_id)) {
-          const s = byId.get(value.student_id);
-          return s?.role === 'student' ? s : null;
-        }
-        if (value.student_email) return byEmail.get(value.student_email) || null;
-        return null;
+        const candidate = byId.get(value.student_id) ?? byEmail.get(value.student_email);
+        return candidate?.role === 'student' ? candidate : null;
       };
 
       if (type === 'fees') {

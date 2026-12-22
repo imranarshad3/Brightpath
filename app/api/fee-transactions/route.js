@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentProfile } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { logAudit } from '@/lib/audit';
+import { settleFeeInvoice } from '@/lib/fees/settle';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,7 +59,7 @@ export async function POST(request) {
 
     const { data: fee, error: feeFetchError } = await db
       .from('fees')
-      .select('id, student_id, status')
+      .select('id, student_id, status, amount')
       .eq('id', fee_id)
       .maybeSingle();
 
@@ -73,42 +73,19 @@ export async function POST(request) {
     if (fee.status === 'Paid') {
       return NextResponse.json({ error: 'already_paid' }, { status: 409 });
     }
+    const invoiceAmount = Number(fee.amount);
+    if (numericAmount !== invoiceAmount) {
+      return NextResponse.json({ error: 'amount_mismatch' }, { status: 422 });
+    }
 
-    const paidAt = new Date().toISOString();
-    const { data, error } = await db
-      .from('fee_transactions')
-      .insert({
-        fee_id,
-        student_id,
-        amount: numericAmount,
-        method: String(method).trim(),
-        reference: reference || null,
-        status: 'Completed',
-        paid_at: paidAt,
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    const { error: feeUpdateError } = await db
-      .from('fees')
-      .update({ status: 'Paid', paid_at: paidAt })
-      .eq('id', fee_id);
-
-    if (feeUpdateError) throw feeUpdateError;
-
-    await logAudit({
-      profile,
-      action: 'fee.transaction_recorded',
-      entityType: 'fee',
-      entityId: fee_id,
-      summary: `Recorded fee transaction for invoice ${fee_id}`,
-      metadata: { transactionId: data.id, amount: numericAmount, method },
-      request,
+    const result = await settleFeeInvoice({
+      db, fee, profile, request, method: String(method).trim(),
+      reference: reference || null, auditAction: 'fee.transaction_recorded',
     });
-
-    return NextResponse.json({ transaction: data }, { status: 201 });
+    if (result.alreadyPaid) {
+      return NextResponse.json({ error: 'already_paid' }, { status: 409 });
+    }
+    return NextResponse.json({ transaction: result.transaction }, { status: 201 });
   } catch (err) {
     console.error('POST /api/fee-transactions', err);
     return NextResponse.json({ error: 'payment_failed' }, { status: 500 });

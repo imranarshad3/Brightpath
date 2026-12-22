@@ -10,11 +10,17 @@ const STATUS = { P: 'Present', A: 'Absent', L: 'Late' };
 
 async function teacherRoster(profile) {
   const db = supabaseAdmin();
-  const { data: classes } = await db.from('classes').select('name, teacher_id');
-  const owned = (classes || []).filter((c) => c.teacher_id === profile.id).map((c) => c.name);
+  const { data: classes, error: classError } = await db.from('classes')
+    .select('name, section').eq('teacher_id', profile.id);
+  if (classError) throw classError;
+  const owned = classes || [];
   if (!owned.length) return new Set();
-  const { data: students } = await db.from('profiles').select('id').eq('role', 'student').in('class_name', owned);
-  return new Set((students || []).map((s) => s.id));
+  const { data: students, error: studentError } = await db.from('profiles')
+    .select('id, class_name, section').eq('role', 'student').in('class_name', owned.map((c) => c.name));
+  if (studentError) throw studentError;
+  return new Set((students || [])
+    .filter((student) => owned.some((c) => c.name === student.class_name && c.section === student.section))
+    .map((student) => student.id));
 }
 
 export async function POST(request) {
@@ -33,23 +39,21 @@ export async function POST(request) {
       return NextResponse.json({ error: 'invalid_date' }, { status: 400 });
     }
 
-    const entries = Object.entries(records).filter(([, v]) => STATUS[v]);
+    const entries = Object.entries(records).filter(([, v]) => Object.hasOwn(STATUS, v));
     if (!entries.length) return NextResponse.json({ error: 'no_records' }, { status: 400 });
 
-    let allowed = null;
-    if (profile.role === 'teacher') allowed = await teacherRoster(profile);
-
-    const rows = entries
-      .filter(([studentId]) => !allowed || allowed.has(studentId))
-      .map(([studentId, mark]) => ({
-        student_id: studentId,
-        date,
-        status: STATUS[mark],
-      }));
-
-    if (!rows.length) {
-      return NextResponse.json({ error: 'no_permitted_students' }, { status: 403 });
+    if (profile.role === 'teacher') {
+      const allowed = await teacherRoster(profile);
+      if (Object.keys(records).some((studentId) => !allowed.has(studentId))) {
+        return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+      }
     }
+
+    const rows = entries.map(([studentId, mark]) => ({
+      student_id: studentId,
+      date,
+      status: STATUS[mark],
+    }));
 
     const { error } = await supabaseAdmin()
       .from('attendance')

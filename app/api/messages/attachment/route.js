@@ -29,8 +29,7 @@ export async function GET(request) {
     }
 
     const isParticipant = message.sender_id === profile.id || message.recipient_id === profile.id;
-    const isLeadership = profile.role === 'admin' || profile.role === 'principal';
-    if (!isParticipant && !isLeadership) {
+    if (!isParticipant) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 

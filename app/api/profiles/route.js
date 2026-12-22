@@ -55,7 +55,7 @@ export async function POST(request) {
         .from('profiles')
         .select('id, full_name, role')
         .eq('role', 'parent')
-        .ilike('email', String(body.guardianEmail).trim())
+        .eq('email', String(body.guardianEmail).trim())
         .maybeSingle();
       if (parent) {
         await db.from('student_guardians').upsert(
