@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import sitemap from '@/app/sitemap';
 import robots from '@/app/robots';
 
@@ -59,12 +59,20 @@ describe('Middleware & SEO route contracts', () => {
   });
 
   it('generates valid sitemap URLs without redirecting /login or /register pages', () => {
-    const entries = sitemap();
-    const urls = entries.map((e) => e.url);
-    expect(urls).not.toContain('https://brightpath.edu.pk/login');
-    expect(urls).not.toContain('https://brightpath.edu.pk/register');
-    expect(urls).toContain('https://brightpath.edu.pk/calendar');
-    expect(urls).toContain('https://brightpath.edu.pk/courses/mathematics');
-    expect(robots().sitemap).toBe('https://brightpath.edu.pk/sitemap.xml');
+    const origin = 'https://brightpath.example';
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', origin);
+    try {
+      const entries = sitemap();
+      const urls = entries.map((entry) => entry.url);
+      expect(urls).not.toContain(`${origin}/login`);
+      expect(urls).not.toContain(`${origin}/register`);
+      expect(urls).toContain(`${origin}/calendar`);
+      expect(urls).toContain(`${origin}/lms`);
+      expect(urls).toContain(`${origin}/courses/mathematics`);
+      expect(entries.every((entry) => !entry.lastModified)).toBe(true);
+      expect(robots().sitemap).toBe(`${origin}/sitemap.xml`);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

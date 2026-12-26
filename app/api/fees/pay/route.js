@@ -84,6 +84,9 @@ export async function POST(request) {
       auditAction: 'fee.desk_payment',
     });
 
+    if (result.alreadyPaid) {
+      return NextResponse.json({ error: 'already_paid' }, { status: 409 });
+    }
     return NextResponse.json(
       {
         fee: result.fee,

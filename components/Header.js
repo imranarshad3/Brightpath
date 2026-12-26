@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { UserButton, useUser } from '@clerk/nextjs';
+import { useUser } from '@clerk/nextjs';
 import { useApp } from './AppProvider';
 import Icon from './Icons';
 
@@ -20,7 +20,7 @@ const NOTIF_TYPE = {
 export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
-  const { isLoaded: authLoaded, isSignedIn } = useUser();
+  const { isSignedIn, user } = useUser();
   const { lang, toggleLang, t, tr, theme, toggleTheme } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -313,19 +313,27 @@ export default function Header() {
             <span className="lang-short">{t.langBadge}</span>
           </button>
 
-          <Link
-            href={isSignedIn ? '/portals' : '/sign-in'}
-            className="btn login-btn"
-            aria-label={isSignedIn ? t.nav.account : t.nav.login}
-          >
-            <Icon name="user" size={16} />
-            <span className="login-label">{isSignedIn ? t.nav.account : t.nav.login}</span>
-          </Link>
-
-          {authLoaded && isSignedIn && (
-            <span className="header-user">
-              <UserButton afterSignOutUrl="/" />
-            </span>
+          {isSignedIn ? (
+            <Link
+              href="/profile"
+              className="header-user"
+              aria-label={t.nav.account}
+              aria-current={pathname === '/profile' ? 'page' : undefined}
+              title={t.nav.account}
+            >
+              {user?.hasImage && user.imageUrl ? (
+                // The image URL comes from the signed-in account and may use a provider CDN.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={user.imageUrl} alt="" width={36} height={36} referrerPolicy="no-referrer" />
+              ) : (
+                <Icon name="user" size={19} aria-hidden="true" />
+              )}
+            </Link>
+          ) : (
+            <Link href="/sign-in" className="btn login-btn" aria-label={t.nav.login}>
+              <Icon name="user" size={16} />
+              <span className="login-label">{t.nav.login}</span>
+            </Link>
           )}
 
           <button
@@ -380,18 +388,13 @@ export default function Header() {
             </div>
             <div className="mobile-drawer-actions">
               <Link
-                href={isSignedIn ? '/portals' : '/sign-in'}
+                href={isSignedIn ? '/profile' : '/sign-in'}
+                onClick={() => setMobileOpen(false)}
                 className="btn btn-block"
               >
                 <Icon name="user" size={16} />
                 <span>{isSignedIn ? t.nav.account : t.nav.login}</span>
               </Link>
-              {authLoaded && isSignedIn && (
-                <div className="mobile-user">
-                  <UserButton afterSignOutUrl="/" />
-                  <span>{t.nav.account}</span>
-                </div>
-              )}
             </div>
           </div>
         </div>

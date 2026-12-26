@@ -49,7 +49,10 @@ export async function PATCH(request, { params }) {
 
     const { id } = await params;
     const body = await request.json().catch(() => ({}));
-    const marks = Number(body.marks);
+    const input = body?.marks;
+    const marks = typeof input === 'number' || (typeof input === 'string' && input.trim())
+      ? Number(input)
+      : NaN;
     if (!Number.isFinite(marks) || marks < 0) {
       return NextResponse.json({ error: 'invalid_marks' }, { status: 400 });
     }
@@ -72,6 +75,10 @@ export async function PATCH(request, { params }) {
       if (!owns) {
         return NextResponse.json({ error: 'forbidden' }, { status: 403 });
       }
+    }
+
+    if (marks > total) {
+      return NextResponse.json({ error: 'marks_exceed_total' }, { status: 400 });
     }
 
     const { data, error } = await db

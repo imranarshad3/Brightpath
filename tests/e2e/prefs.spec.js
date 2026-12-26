@@ -9,6 +9,35 @@ test.describe('preferences and profile', () => {
     await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible();
   });
 
+  test('student avatar opens the account page across screen sizes', async ({ context, page }) => {
+    test.setTimeout(120_000);
+    await loginAs(context, 'student1');
+    for (const width of [320, 360, 390, 430, 768, 1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/student/primary', { waitUntil: 'domcontentloaded' });
+      const avatar = page.locator('.header-user');
+      await expect(avatar).toHaveAccessibleName('Account');
+      await avatar.click();
+      await expect(page).toHaveURL(/\/profile$/);
+      await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible();
+      await expect(page.getByText('Primary (PG – Class 4)', { exact: true })).toBeVisible();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      if (process.env.BRIGHTPATH_PROFILE_SCREENSHOTS && [390, 768, 1440].includes(width)) {
+        await page.screenshot({ path: `${process.env.BRIGHTPATH_PROFILE_SCREENSHOTS}/account-${width}.png`, animations: 'disabled' });
+      }
+    }
+    await page.goto('/admin', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/student\/primary$/);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto('/student/primary', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.header-user')).toBeVisible();
+    await page.locator('.mobile-menu-btn').click();
+    await expect(page.locator('.mobile-menu-btn')).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('#mobile-drawer').getByRole('link', { name: 'Account', exact: true }).click();
+    await expect(page).toHaveURL(/\/profile$/);
+    await expect(page.locator('#mobile-drawer')).toHaveCount(0);
+  });
+
   test('header toggles dark mode with a persisted preference', async ({ page }) => {
     const toggle = page.getByRole('button', { name: 'Dark mode', exact: true });
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');

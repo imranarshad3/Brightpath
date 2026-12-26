@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useState, useEffect } from 'react';
 import { useApp } from './AppProvider';
 import Icon from './Icons';
@@ -99,6 +100,39 @@ function PopularCourses() {
   );
 }
 
+function CampusLife({ ur }) {
+  const points = [
+    { icon: 'sparkles', title: ur ? 'ہاتھوں سے سیکھنا' : 'Learning by doing', desc: ur ? 'ماڈل، تجربات اور روبوٹکس کے ذریعے تصورات کو سمجھنا۔' : 'Models, experiments and robotics turn ideas into something pupils can hold.' },
+    { icon: 'users', title: ur ? 'مل کر کام' : 'Working together', desc: ur ? 'گروپ پروجیکٹس سے اعتماد اور تعاون بڑھتا ہے۔' : 'Group projects build confidence and the habit of helping each other.' },
+    { icon: 'shield', title: ur ? 'محفوظ کیمپس' : 'A safe campus', desc: ur ? 'سرسبز صحن اور نگرانی میں کھلی جگہیں۔' : 'A green courtyard and supervised open spaces between lessons.' },
+  ];
+  return (
+    <section className="section campus-life" aria-labelledby="campus-life-title">
+      <div className="campus-life-intro">
+        <h2 id="campus-life-title">{ur ? 'کیمپس کی زندگی' : 'Life on campus'}</h2>
+        <p>{ur ? 'کلاس روم سے صحن تک، ہر دن سوال پوچھنے اور کچھ نیا بنانے کا موقع ہے۔' : 'From the classroom to the courtyard, every day has room to ask questions and make something new.'}</p>
+      </div>
+      <div className="campus-life-photos">
+        <img className="campus-life-main" src="/images/school-campus.webp" alt={ur ? 'اسکول کے صحن کی تمثیلی تصویر' : 'Illustration of the school courtyard'} width="1200" height="800" loading="lazy" />
+      </div>
+      <div className="campus-life-copy">
+        <ul className="campus-life-points">
+          {points.map((p) => (
+            <li key={p.title}>
+              <span className="campus-life-icon" aria-hidden="true"><Icon name={p.icon} size={18} /></span>
+              <span><b>{p.title}</b>{p.desc}</span>
+            </li>
+          ))}
+        </ul>
+        <Link href="/gallery" className="btn btn-ghost">
+          <span>{ur ? 'گیلری دیکھیں' : 'View the gallery'}</span>
+          <Icon name="arrowRight" size={16} flipRtl />
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 export function HomeView() {
   const { t, tr, lang } = useApp();
   const ur = lang === 'ur';
@@ -150,30 +184,27 @@ export function HomeView() {
                 <Icon name="arrowRight" size={16} flipRtl />
               </Link>
             </div>
-            <div className="hero-proof">
-              <div className="hero-proof-copy">
-                <b>{ur ? 'پلے گروپ – جماعت دہم' : 'Play Group – Class 10'}</b>
-                <span>
-                  {ur
-                    ? 'پرائمری، مڈل اور سیکنڈری سیکشنز · انگریزی اور اردو میڈیم'
-                    : 'Primary, Middle & Secondary sections · English & Urdu medium'}
-                </span>
-              </div>
-            </div>
           </div>
           <div className="hero-art">
-            <span className="hero-blob" aria-hidden="true" />
             <figure className="hero-photo-frame">
-              <img
-                src="/images/school-classroom.webp"
-                alt={ur ? 'جماعت میں ماڈل بناتے طلبہ کی تمثیلی تصویر' : 'Illustration of pupils building a model in class'}
+              <Image
+                src="/images/brightpath-learning-together.webp"
+                alt={ur ? 'ایک استانی اور مختلف عمر کے طلبہ محلے کا ماڈل دیکھ رہے ہیں، تمثیلی تصویر' : 'Illustration of a teacher and pupils of different ages sharing a model neighborhood'}
                 className="hero-photo"
-                width="768"
-                height="512"
-                loading="eager"
+                width={1536}
+                height={1024}
+                sizes="(max-width: 760px) calc(100vw - 40px), (max-width: 960px) 720px, (max-width: 1240px) 51vw, 620px"
+                priority
               />
             </figure>
-
+          </div>
+          <div className="hero-proof hero-proof-copy">
+            <b>{ur ? 'پلے گروپ – جماعت دہم' : 'Play Group – Class 10'}</b>
+            <span>
+              {ur
+                ? 'پرائمری، مڈل اور سیکنڈری سیکشنز · انگریزی اور اردو میڈیم'
+                : 'Primary, Middle & Secondary sections · English & Urdu medium'}
+            </span>
           </div>
         </div>
       </section>
@@ -272,6 +303,7 @@ export function HomeView() {
 
         {/* ---------- Why choose us ---------- */}
         <WhySection />
+        <CampusLife ur={ur} />
         <HomePortalPreview ur={ur} />
 
         {/* ---------- Popular courses ---------- */}

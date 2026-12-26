@@ -1,6 +1,5 @@
+import { siteOrigin } from '@/lib/site-origin';
 import { COURSES } from '@/lib/schoolData';
-
-const BASE_URL = 'https://brightpath.edu.pk';
 
 const STATIC_ROUTES = [
   '',
@@ -10,6 +9,7 @@ const STATIC_ROUTES = [
   '/classes',
   '/courses',
   '/gallery',
+  '/lms',
   '/portals',
   '/notices',
   '/calendar',
@@ -19,17 +19,15 @@ const STATIC_ROUTES = [
 ];
 
 export default function sitemap() {
-  const now = new Date();
+  const origin = siteOrigin();
   const pages = STATIC_ROUTES.map((route) => ({
-    url: `${BASE_URL}${route}`,
-    lastModified: now,
+    url: `${origin}${route}`,
     changeFrequency: route === '' ? 'daily' : 'weekly',
     priority: route === '' ? 1 : 0.7,
   }));
 
   const coursePages = COURSES.map((course) => ({
-    url: `${BASE_URL}/courses/${course.slug}`,
-    lastModified: now,
+    url: `${origin}/courses/${course.slug}`,
     changeFrequency: 'monthly',
     priority: 0.6,
   }));

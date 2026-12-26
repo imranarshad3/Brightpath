@@ -1,5 +1,6 @@
+import { matchesHomeworkAudience } from '@/lib/homework-audience';
 import { NextResponse } from 'next/server';
-import { getCurrentProfile, sectionLabel } from '@/lib/auth';
+import { getCurrentProfile } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/audit';
 
@@ -20,7 +21,7 @@ export async function PATCH(request, { params }) {
 
     const { data: task, error: taskError } = await db
       .from('homework')
-      .select('id, section')
+      .select('id, section, class_name')
       .eq('id', id)
       .maybeSingle();
 
@@ -29,8 +30,8 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
 
-    // Students can only toggle homework assigned to their own section.
-    if (profile.role === 'student' && task.section !== sectionLabel(profile.section)) {
+    // Students can only toggle homework assigned to their own audience.
+    if (profile.role === 'student' && !matchesHomeworkAudience(task, profile)) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 

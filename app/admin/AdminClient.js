@@ -80,17 +80,19 @@ export default function AdminClient({ initialProfile, data }) {
   const students = data?.students || EMPTY;
   const teachers = data?.teachers || EMPTY;
   const parents = data?.parents || EMPTY;
-  const fees = data?.fees || EMPTY;
+  const [settledFees, setSettledFees] = useState({});
+  const fees = (data?.fees || EMPTY).map((fee) => settledFees[fee.id] || fee);
   const notices = data?.notices || EMPTY;
 
-  async function callApi(url, method, body) {
+  async function callApi(url, method, body, { refresh = true } = {}) {
     const res = await fetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
     });
     if (!res.ok) throw new Error(`${method} ${url} failed`);
-    router.refresh();
+    if (refresh) router.refresh();
+    return res;
   }
 
   const addStudent = (form) =>
@@ -119,8 +121,17 @@ export default function AdminClient({ initialProfile, data }) {
       email: form.email,
     });
 
-  const recordFeePayment = (id, method) =>
-    callApi('/api/fees/pay', 'POST', { invoiceId: id, paymentMethod: method });
+  async function recordFeePayment(invoice, paymentMethod) {
+    const response = await callApi('/api/fees/pay', 'POST', {
+      invoiceId: invoice.id,
+      paymentMethod,
+    }, { refresh: false });
+    const { fee } = await response.json();
+    setSettledFees((current) => ({
+      ...current,
+      [invoice.id]: { ...invoice, status: fee.status, paidAmount: Number(fee.amount) },
+    }));
+  }
 
   const [activeTab, setActiveTab] = useState('overview');
   const [query, setQuery] = useState('');
@@ -509,7 +520,7 @@ export default function AdminClient({ initialProfile, data }) {
                           size="sm"
                           onClick={async () => {
                             try {
-                              await recordFeePayment(r.id, 'Admin Desk');
+                              await recordFeePayment(r, 'Admin Desk');
                               showToast(lang === 'ur' ? `${r.invoiceNo || r.id} ادا شدہ نشان زد ہو گیا` : `Marked ${r.invoiceNo || r.id} Paid`);
                             } catch {
                               showToast(lang === 'ur' ? 'انوائس ادا شدہ نشان زد نہیں ہو سکا' : 'Could not mark the invoice paid');

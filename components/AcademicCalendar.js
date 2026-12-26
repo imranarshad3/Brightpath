@@ -80,6 +80,7 @@ export default function AcademicCalendar({ initialEvents = [] }) {
 
   return (
     <div className="calendar-page">
+      <h1>{lang === 'ur' ? 'تعلیمی کیلنڈر' : 'Academic Calendar'}</h1>
       <div className="calendar-header">
         <div className="calendar-nav">
           <Button
@@ -92,9 +93,6 @@ export default function AcademicCalendar({ initialEvents = [] }) {
           </Button>
           <h2>
             {monthName} {year}
-            <span className="calendar-subtitle">
-              {lang === 'ur' ? 'تعلیمی کیلنڈر' : 'Academic Calendar'}
-            </span>
           </h2>
           <Button
             variant="ghost"
@@ -108,7 +106,7 @@ export default function AcademicCalendar({ initialEvents = [] }) {
 
         <div className="calendar-controls">
           <FilterChips
-            items={['All', 'exam', 'holiday', 'event', 'ptm', 'general'].map((key) => ({
+            items={['All', 'exam', 'holiday', 'event', 'ptm', 'sports', 'general'].map((key) => ({
               value: key,
               label: categoryLabel(key === 'All' ? 'all' : key),
             }))}

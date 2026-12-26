@@ -66,6 +66,7 @@ function seedProfilesAndData() {
       { id: 'tx-1', fee_id: 'fee-2', student_id: 'stu-1', amount: 8500, method: 'Cash', status: 'Completed' },
     ],
     homework: [
+      { id: 'hw-other-class', section: 'Primary', class_name: 'Class 1-A', subject: 'Math', title: 'Ex 2', due_date: '2026-12-10' },
       { id: 'hw-p', section: 'Primary', class_name: 'Class 4-A', subject: 'Math', title: 'Ex 1', due_date: '2026-12-10' },
       { id: 'hw-m', section: 'Middle', class_name: 'Class 7-A', subject: 'Science', title: 'Ch 2', due_date: '2026-12-11' },
     ],
@@ -199,6 +200,8 @@ describe('API route security, RBAC & logic verification', () => {
     expect((await payFee(jsonReq('http://localhost/api/fees/pay', 'POST', { invoiceId: 'fee-1' }))).status).toBe(403);
     expect((await payFee(jsonReq('http://localhost/api/fees/pay', 'POST', { invoiceId: 'fee-2' }))).status).toBe(403);
 
+    expect((await getFeeReceipt(new Request('http://localhost/api/fees/receipt/fee-1'), { params: { id: 'fee-1' } })).status).toBe(404);
+
     // Finance staff record desk payments with amount and idempotency checks
     clerkMocks.auth.mockResolvedValue({ userId: 'clerk_acc1' });
     expect((await payFee(jsonReq('http://localhost/api/fees/pay', 'POST', { invoiceId: 'fee-1', amount: 1 }))).status).toBe(422);
@@ -215,6 +218,10 @@ describe('API route security, RBAC & logic verification', () => {
     expect(mockDb.tables.get('fee_transactions').length).toBe(2);
 
     clerkMocks.auth.mockResolvedValue({ userId: 'clerk_stu1' });
+
+    const receiptResponse = await getFeeReceipt(new Request('http://localhost/api/fees/receipt/fee-1'), { params: { id: 'fee-1' } });
+    expect(receiptResponse.status).toBe(200);
+    expect((await receiptResponse.json()).receipt).toMatchObject({ amount: 8500, method: 'JazzCash' });
 
     // Student 1 GET /api/fee-transactions only sees own transactions
     const stuTxRes = await getFeeTransactions();
@@ -252,7 +259,7 @@ describe('API route security, RBAC & logic verification', () => {
     }))).status).toBe(409); // already Paid above
   });
 
-  it('homework routes enforce section matching, upload validation, and safe extensions', async () => {
+  it('homework routes enforce audience matching, upload validation, and safe extensions', async () => {
     clerkMocks.auth.mockResolvedValue({ userId: 'clerk_stu1' }); // primary student
 
     const hwList = await (await getHomework()).json();

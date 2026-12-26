@@ -1,3 +1,4 @@
+import { matchesHomeworkAudience } from '@/lib/homework-audience';
 import { NextResponse } from 'next/server';
 import { getCurrentProfile, sectionLabel } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -31,7 +32,10 @@ export async function GET() {
 
     const byHomework = new Map((submissions || []).map((s) => [s.homework_id, s]));
 
-    const homework = (tasks || []).map((task) => {
+    const visibleTasks = profile.role === 'student'
+      ? (tasks || []).filter((task) => matchesHomeworkAudience(task, profile))
+      : (tasks || []);
+    const homework = visibleTasks.map((task) => {
       const sub = byHomework.get(task.id);
       return {
         ...task,

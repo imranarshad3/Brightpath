@@ -20,6 +20,7 @@ import {
   PATCH as patchExam,
   DELETE as deleteExam,
 } from '@/app/api/exams/route';
+import { POST as saveAttendance } from '@/app/api/attendance/route';
 import { GET as getAnalytics } from '@/app/api/analytics/route';
 import { GET as getAuditLogs } from '@/app/api/audit-logs/route';
 import { GET as getDeliveries } from '@/app/api/notifications/deliveries/route';
@@ -76,9 +77,9 @@ function seed() {
       { id: 'sg-2', parent_id: 'par-2', student_id: 'stu-2', relation: 'Mother' },
     ],
     exam_schedules: [
-      { id: 'ex-all', exam_name: 'Assembly Test', subject: 'General', exam_date: '2026-12-20', section: 'All', start_time: '08:00' },
-      { id: 'ex-pri', exam_name: 'Primary Math', exam_name_ur: 'پرائمری ریاضی', subject: 'Math', exam_date: '2026-12-21', section: 'Primary', start_time: '09:00', end_time: '10:00' },
-      { id: 'ex-sec', exam_name: 'Secondary Physics', subject: 'Physics', exam_date: '2026-12-22', section: 'Secondary', class_name: 'Class 9-A', start_time: '09:00' },
+      { id: 'ex-all', exam_name: 'Assembly Test', subject: 'General', exam_date: new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10), section: 'All', start_time: '08:00' },
+      { id: 'ex-pri', exam_name: 'Primary Math', exam_name_ur: 'پرائمری ریاضی', subject: 'Math', exam_date: new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10), section: 'Primary', start_time: '09:00', end_time: '10:00' },
+      { id: 'ex-sec', exam_name: 'Secondary Physics', subject: 'Physics', exam_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), section: 'Secondary', class_name: 'Class 9-A', start_time: '09:00' },
     ],
     attendance: [
       { id: 'att-row-1', student_id: 'stu-1', status: 'Present', date: '2026-12-18' },
@@ -583,6 +584,18 @@ describe('Feature suite API routes', () => {
   });
 
   describe('Result gradebook updates', () => {
+    it('rejects missing, non-numeric and over-total marks without changing the grade', async () => {
+      asUser('clerk_tch');
+      const params = { id: 'res-1' };
+      const result = mockDb.tables.get('results').find((row) => row.id === params.id);
+      const before = { ...result };
+      for (const marks of [undefined, null, '', ' ', false, [], 'words', -1, result.total + 1]) {
+        const request = jsonReq('http://localhost/api/results/res-1', 'PATCH', { marks });
+        expect((await updateResult(request, { params })).status).toBe(400);
+      }
+      expect(mockDb.tables.get('results').find((row) => row.id === params.id)).toEqual(before);
+    });
+
     it('lets only the owning teacher or leadership update marks', async () => {
       asUser(null);
       expect(
@@ -616,6 +629,26 @@ describe('Feature suite API routes', () => {
       );
       expect(adminRes.status).toBe(200);
       expect((await adminRes.json()).result).toMatchObject({ id: 'res-2', marks: 64, grade: 'C' });
+    });
+  });
+
+  describe('Attendance authorization', () => {
+    it('BP-151 denies an out-of-roster batch before changing any attendance rows', async () => {
+      asUser('clerk_tch');
+      const before = mockDb.tables.get('attendance').map((row) => ({ ...row }));
+      const response = await saveAttendance(jsonReq('http://localhost/api/attendance', 'POST', {
+        date: '2026-12-18',
+        records: { 'stu-1': 'L', 'stu-2': 'P' },
+      }));
+      expect(response.status).toBe(403);
+      expect(mockDb.tables.get('attendance')).toEqual(before);
+
+      const permitted = await saveAttendance(jsonReq('http://localhost/api/attendance', 'POST', {
+        date: '2026-12-18',
+        records: { 'stu-1': 'L' },
+      }));
+      expect(permitted.status).toBe(200);
+      expect(await permitted.json()).toMatchObject({ saved: 1 });
     });
   });
 
@@ -694,7 +727,7 @@ describe('Feature suite API routes', () => {
       expect((await postMessage(jsonReq('http://localhost/api/messages', 'POST', { body: 'Hi' }))).status).toBe(403);
     });
 
-    it('supports multipart file attachments and role-scoped attachment downloads', async () => {
+    it('BP-205 supports multipart file attachments and limits downloads to participants', async () => {
       const form = new FormData();
       form.append('childId', 'stu-1');
       form.append('body', 'Please see attached note');
@@ -721,7 +754,9 @@ describe('Feature suite API routes', () => {
       asUser('clerk_par');
       expect((await getMessageAttachment(req())).status).toBe(200);
       asUser('clerk_adm');
-      expect((await getMessageAttachment(req())).status).toBe(200);
+      expect((await getMessageAttachment(req())).status).toBe(403);
+      asUser('clerk_pri');
+      expect((await getMessageAttachment(req())).status).toBe(403);
       asUser('clerk_par2');
       expect((await getMessageAttachment(req())).status).toBe(403);
       asUser('clerk_stu');
@@ -845,6 +880,9 @@ describe('Feature suite API routes', () => {
             id: 'cs_test_123',
             payment_status: 'paid',
             payment_intent: 'pi_123',
+            amount_total: 100000,
+            currency: 'pkr',
+            metadata: { fee_id: 'fee-1', student_id: 'stu-1' },
           },
         },
       });
@@ -863,9 +901,13 @@ describe('Feature suite API routes', () => {
           body: payload,
         });
 
-      const res = await stripeWebhook(signedReq());
-      expect(res.status).toBe(200);
-      expect(await res.json()).toMatchObject({ received: true, settled: true, feeId: 'fee-1' });
+      const responses = await Promise.all([stripeWebhook(signedReq()), stripeWebhook(signedReq())]);
+      expect(responses.map((response) => response.status)).toEqual([200, 200]);
+      const results = await Promise.all(responses.map((response) => response.json()));
+      expect(results).toEqual(expect.arrayContaining([
+        { received: true, settled: true, feeId: 'fee-1' },
+        { received: true, duplicate: true },
+      ]));
 
       expect(mockDb.tables.get('fees').find((f) => f.id === 'fee-1').status).toBe('Paid');
       expect(mockDb.tables.get('fee_transactions').length).toBe(1);
@@ -913,6 +955,9 @@ describe('Feature suite API routes', () => {
           id: 'cs_confirm_1',
           payment_status: 'paid',
           payment_intent: 'pi_confirm_1',
+          amount_total: 100000,
+          currency: 'pkr',
+          metadata: { fee_id: 'fee-1', student_id: 'stu-1' },
         }),
       });
       vi.stubGlobal('fetch', fetchSpy);

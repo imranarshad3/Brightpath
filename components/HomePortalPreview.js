@@ -74,15 +74,36 @@ export default function HomePortalPreview({ ur }) {
 export function HomeAdmissionsQuestions({ ur }) {
   return (
     <section className="section home-questions" aria-labelledby="home-questions-title">
-      <h2 id="home-questions-title">{ur ? "درخواست دینے سے پہلے" : "Before you apply"}</h2>
-      <details>
-        <summary>{ur ? "کون سی جماعتیں دستیاب ہیں؟" : "Which grades can I apply for?"}</summary>
-        <p>{ur ? "پلے گروپ سے جماعت دہم تک۔" : "BrightPath offers Play Group through Class 10."} <Link href="/classes">{ur ? "جماعتیں دیکھیں" : "View all classes"}</Link></p>
-      </details>
-      <details>
-        <summary>{ur ? "میں اسکول سے کیسے رابطہ کروں؟" : "How can I ask about admissions?"}</summary>
-        <p>{ur ? "داخلے یا کیمپس کی ملاقات کے بارے میں ہماری ٹیم سے رابطہ کریں۔" : "Ask the school team about applying or arranging a campus visit."} <Link href="/contact">{ur ? "رابطہ کریں" : "Contact the school"}</Link></p>
-      </details>
+      <div className="home-questions-intro">
+        <h2 id="home-questions-title">{ur ? "درخواست دینے سے پہلے" : "Before you apply"}</h2>
+        <p>{ur ? "والدین کے عام سوالات کے جواب۔ کچھ اور پوچھنا ہو تو ہم سے رابطہ کریں۔" : "Answers to the questions parents ask most. Anything else, the admissions team can help."}</p>
+        <Link href="/contact" className="btn btn-ghost">
+          <Icon name="mail" size={16} />
+          <span>{ur ? "داخلہ ٹیم سے رابطہ" : "Ask the admissions team"}</span>
+        </Link>
+      </div>
+      <div className="home-questions-list">
+        <details open>
+          <summary>{ur ? "کون سی جماعتیں دستیاب ہیں؟" : "Which grades can I apply for?"}<Icon name="chevronDown" size={18} /></summary>
+          <p>{ur ? "پلے گروپ سے جماعت دہم تک۔" : "BrightPath offers Play Group through Class 10."} <Link href="/classes">{ur ? "جماعتیں دیکھیں" : "View all classes"}</Link></p>
+        </details>
+        <details>
+          <summary>{ur ? "تعلیم کس زبان میں ہوتی ہے؟" : "Which language are lessons taught in?"}<Icon name="chevronDown" size={18} /></summary>
+          <p>{ur ? "انگریزی اور اردو میڈیم دونوں دستیاب ہیں، اور پورٹل بھی دونوں زبانوں میں ہے۔" : "Both English and Urdu medium are offered, and the portal works in both languages."}</p>
+        </details>
+        <details>
+          <summary>{ur ? "والدین بچے کی پیش رفت کیسے دیکھیں؟" : "How do parents follow their child's progress?"}<Icon name="chevronDown" size={18} /></summary>
+          <p>{ur ? "والدین پورٹل میں حاضری، نتائج، ہوم ورک اور فیس کی تفصیل دیکھی جا سکتی ہے۔" : "The parent portal shows attendance, results, homework and the fee statement for each linked child."} <Link href="/parent">{ur ? "والدین پورٹل" : "Open the parent portal"}</Link></p>
+        </details>
+        <details>
+          <summary>{ur ? "کیا فیس آن لائن جمع ہو سکتی ہے؟" : "Can fees be paid online?"}<Icon name="chevronDown" size={18} /></summary>
+          <p>{ur ? "جی ہاں، والدین پورٹل سے فیس ادا کر کے رسید ڈاؤن لوڈ کر سکتے ہیں۔" : "Yes. Parents can pay through the portal and download the receipt."} <Link href="/fees">{ur ? "فیس" : "View fees"}</Link></p>
+        </details>
+        <details>
+          <summary>{ur ? "میں اسکول سے کیسے رابطہ کروں؟" : "How can I ask about admissions?"}<Icon name="chevronDown" size={18} /></summary>
+          <p>{ur ? "داخلے یا کیمپس کی ملاقات کے بارے میں ہماری ٹیم سے رابطہ کریں۔" : "Ask the school team about applying or arranging a campus visit."} <Link href="/contact">{ur ? "رابطہ کریں" : "Contact the school"}</Link></p>
+        </details>
+      </div>
     </section>
   );
 }

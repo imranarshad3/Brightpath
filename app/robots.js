@@ -1,3 +1,4 @@
+import { siteOrigin } from '@/lib/site-origin';
 export default function robots() {
   const privateRoutes = [
     '/admin',
@@ -23,6 +24,6 @@ export default function robots() {
       // Signed-in portals and APIs should never be crawled or indexed.
       disallow: privateRoutes,
     },
-    sitemap: 'https://brightpath.edu.pk/sitemap.xml',
+    sitemap: `${siteOrigin()}/sitemap.xml`,
   };
 }

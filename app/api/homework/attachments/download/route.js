@@ -1,5 +1,6 @@
+import { matchesHomeworkAudience } from '@/lib/homework-audience';
 import { NextResponse } from 'next/server';
-import { getCurrentProfile, sectionLabel } from '@/lib/auth';
+import { getCurrentProfile } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
@@ -31,12 +32,8 @@ export async function GET(request) {
       .eq('id', attachment.homework_id)
       .maybeSingle();
 
-    if (profile.role === 'student' && homework) {
-      const sectionOk = homework.section === 'All' || homework.section === sectionLabel(profile.section);
-      const classOk = !homework.class_name || !profile.class_name || homework.class_name === profile.class_name;
-      if (!sectionOk || !classOk) {
-        return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-      }
+    if (profile.role === 'student' && !matchesHomeworkAudience(homework, profile)) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
     if (profile.role === 'parent') {
       const { data: links } = await db
@@ -50,10 +47,7 @@ export async function GET(request) {
         .select('section, class_name')
         .in('id', ids);
       const allowed = (children || []).some(
-        (c) =>
-          !homework ||
-          ((homework.section === 'All' || sectionLabel(c.section) === homework.section) &&
-            (!homework.class_name || !c.class_name || homework.class_name === c.class_name))
+        (child) => matchesHomeworkAudience(homework, child)
       );
       if (!allowed) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }

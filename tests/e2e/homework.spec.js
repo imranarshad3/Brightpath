@@ -96,6 +96,27 @@ test.describe('homework attachments and submissions', () => {
     await expect(hwRow.getByRole('button', { name: 'Submit Work', exact: true })).toBeVisible();
   });
 
+  test('primary homework cards keep titles clear of controls on narrow screens', async ({ context, page }) => {
+    await loginAs(context, 'student1');
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto('/student/primary');
+
+    await page.getByRole('navigation', { name: 'Student shortcuts' })
+      .getByRole('link', { name: 'Homework' }).click();
+    await expect(page).toHaveURL(/#quests$/);
+
+    const task = page.locator('.homework-item').filter({ hasText: 'Multiplication Tables' });
+    const title = await task.locator('strong').boundingBox();
+    const input = await task.getByLabel('Homework attachment').boundingBox();
+    const submit = await task.getByRole('button', { name: 'Submit Work' }).boundingBox();
+    const card = await task.boundingBox();
+
+    expect(title.y + title.height).toBeLessThanOrEqual(input.y);
+    expect(input.x + input.width).toBeLessThanOrEqual(card.x + card.width);
+    expect(submit.y).toBeGreaterThanOrEqual(input.y + input.height);
+    expect(submit.height).toBeGreaterThanOrEqual(44);
+  });
+
   test('downloads enforce ownership and authentication', async ({ request }) => {
     expect(
       (await request.get('/api/files/download?path=homework-submissions%2Fe2e-student-1%2Fe2e-hw-2%2Fseed.pdf')).status()

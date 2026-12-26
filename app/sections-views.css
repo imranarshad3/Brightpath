@@ -1,0 +1,8 @@
+/* =============================================================================
+   sections-views — component styles added by the section build.
+   Loaded after premium.css; use design tokens only (var(--ink), var(--surface),
+   var(--border), var(--purple), var(--gold), var(--muted), var(--radius),
+   var(--font-display), var(--font-poppins), var(--ease)) so light/dark and RTL
+   stay correct.
+   ============================================================================= */
+

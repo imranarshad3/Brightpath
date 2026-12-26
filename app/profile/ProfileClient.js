@@ -14,6 +14,7 @@ import {
   Input,
   Modal,
 } from '../../components/ui';
+import { sectionLabel as formatSectionLabel } from '@/lib/format';
 import { homeRouteFor } from '@/lib/schoolData';
 import { SCHOOL_CONTACT } from '@/lib/siteConfig';
 

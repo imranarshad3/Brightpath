@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { pickText, TRANSLATIONS } from '../lib/i18n';
 import { serializePreferences } from '../lib/preferences';
 
@@ -29,6 +29,7 @@ export function AppProvider({ children, initialPrefs = null }) {
   const [lang, setLangState] = useState(saved?.lang === 'ur' ? 'ur' : 'en');
   const [theme, setTheme] = useState(saved?.theme === 'dark' ? 'dark' : 'light');
   const [toast, setToast] = useState('');
+  const toastTimer = useRef(null);
   const [hydrated, setHydrated] = useState(false);
 
   // Persist only theme and language — never school records or identities.
@@ -61,10 +62,12 @@ export function AppProvider({ children, initialPrefs = null }) {
     setHydrated(true);
   }, []);
 
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
   const showToast = useCallback((message) => {
+    clearTimeout(toastTimer.current);
     setToast(message);
-    const timer = setTimeout(() => setToast(''), 4000);
-    return () => clearTimeout(timer);
+    if (message) toastTimer.current = setTimeout(() => setToast(''), 4000);
   }, []);
 
   const setLang = useCallback((nextLang) => {
@@ -107,7 +110,7 @@ export function AppProvider({ children, initialPrefs = null }) {
           data-testid="toast"
         >
           {toast}
-          <button type="button" className="toast-close" onClick={() => setToast('')} aria-label="Dismiss">
+          <button type="button" className="toast-close" onClick={() => showToast('')} aria-label="Dismiss">
             &times;
           </button>
         </div>

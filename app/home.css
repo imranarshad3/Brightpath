@@ -1,0 +1,278 @@
+/* Homepage layer. Loads after globals.css and premium.css. */
+
+.hero,
+.home-wide {
+  --home-card-shadow: 0 16px 32px -19px rgb(36 24 72 / 32%),
+                      0 3px 8px -4px rgb(36 24 72 / 15%);
+}
+
+.home-wide .programs .program-card,
+.home-wide .campus-life-photos {
+  box-shadow: var(--home-card-shadow);
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  background: var(--surface);
+  border-block-end: 1px solid var(--border);
+}
+
+.hero::before { content: none; }
+
+.hero-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "copy" "photo" "details";
+  gap: 20px;
+  max-width: 760px;
+  margin-inline: auto;
+  padding: clamp(24px, 5vw, 48px) 20px 32px;
+}
+
+.hero-copy {
+  grid-area: copy;
+  align-self: center;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.hero-title {
+  max-inline-size: 15ch;
+  margin: 0;
+  font-size: clamp(2.15rem, 6.8vw, 4.2rem);
+  line-height: 1.06;
+  white-space: normal;
+}
+
+.hero-cta { margin-top: 20px; }
+
+.hero-photo-frame {
+  aspect-ratio: 3 / 2;
+  border-radius: clamp(12px, 2vw, 22px);
+  box-shadow: var(--home-card-shadow);
+}
+
+.hero .hero-art,
+.hero .hero-photo,
+html[dir="rtl"] .hero .hero-photo {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.hero .hero-photo { animation: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-photo-frame { animation: hero-card-enter 280ms var(--ease); }
+
+  @keyframes hero-card-enter {
+    from { transform: translateY(6px); }
+    to { transform: translateY(0); }
+  }
+}
+
+.hero-proof {
+  max-inline-size: 100%;
+  padding-block-start: 12px;
+}
+
+@media (min-width: 961px) {
+  .hero-inner {
+    max-width: 1240px;
+    grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+    grid-template-areas: "copy photo" "details photo";
+    grid-template-rows: 1fr auto;
+    column-gap: clamp(30px, 5vw, 72px);
+    padding: clamp(48px, 6vw, 78px) 28px;
+  }
+
+  .hero-copy { align-self: end; }
+  .hero-title { font-size: clamp(3rem, 4.4vw, 4.45rem); }
+}
+
+/* Academic cards */
+.home-wide .programs .program-card {
+  --program-accent: var(--tone-purple-fg);
+  --program-tint: var(--tone-purple-bg);
+  border-radius: 14px;
+}
+
+.home-wide .program-card.blue {
+  --program-accent: var(--tone-green-fg);
+  --program-tint: var(--tone-green-bg);
+}
+
+.home-wide .program-card.green {
+  --program-accent: var(--tone-blue-fg);
+  --program-tint: var(--tone-blue-bg);
+}
+
+.home-wide .programs .program-card-body {
+  align-items: flex-start;
+  text-align: start;
+}
+
+.home-wide .program-card .chip {
+  height: auto;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--program-tint);
+  color: var(--ink);
+  font-size: .73rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.home-wide .program-card .btn {
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  /* Override the shared primary button background. */
+  background: var(--surface) !important;
+  box-shadow: none !important;
+  color: var(--ink);
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+.home-wide .program-card .btn span { color: inherit; }
+.home-wide .program-card .btn svg { color: var(--program-accent); }
+.home-wide .program-card .btn:hover {
+  border-color: var(--program-accent);
+  background: var(--program-tint) !important;
+}
+
+.home-wide .program-card:focus-within {
+  border-color: var(--program-accent);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home-wide .programs .program-card {
+    transition: transform 180ms var(--ease), box-shadow 180ms var(--ease);
+  }
+
+  .home-wide .programs .program-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 19px 34px -17px rgb(36 24 72 / 39%);
+  }
+}
+
+.home-wide .legacy-copy .btn {
+  width: auto;
+  min-height: 44px;
+  padding: 0;
+  background: none !important;
+  box-shadow: none !important;
+  color: var(--purple);
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.home-wide .legacy-copy .btn:hover { color: var(--ink); }
+.home-wide .legacy-copy .btn span { color: inherit; }
+
+/* Why cards: drop the stray glow in the corner */
+.home-wide .grid-4 .course-card::after { content: none; }
+
+/* Section headings use the display face like every other section */
+.home-preview h2,
+.campus-life-intro h2,
+.home-questions-intro h2 { font-family: var(--font-display), Georgia, serif; }
+
+/* ---------- Life on campus ---------- */
+.campus-life {
+  display: grid;
+  grid-template-areas: "intro" "photos" "copy";
+  gap: clamp(20px, 3vw, 32px);
+  align-items: start;
+}
+
+.campus-life-intro { grid-area: intro; }
+.campus-life-copy { grid-area: copy; }
+.campus-life-photos {
+  grid-area: photos;
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.campus-life-photos img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.campus-life-intro h2 { margin: 0; font-size: clamp(1.9rem, 3vw, 2.6rem); }
+.campus-life-intro > p { max-width: 48ch; margin: 12px 0 0; color: var(--muted); line-height: 1.65; }
+.campus-life-points { display: grid; gap: 20px; margin: 0 0 32px; padding: 0; list-style: none; }
+.campus-life-points li { display: flex; gap: 14px; align-items: flex-start; }
+.campus-life-points b { display: block; margin-bottom: 2px; color: var(--ink); }
+.campus-life-points li > span:last-child { color: var(--muted); line-height: 1.55; font-size: 0.95rem; }
+.campus-life-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--lavender-2);
+  color: var(--purple);
+}
+@media (min-width: 900px) {
+  .campus-life {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-areas: "photos intro" "photos copy";
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(32px, 5vw, 72px);
+  }
+
+}
+
+/* ---------- Before you apply ---------- */
+.home-questions {
+  display: grid;
+  gap: 28px 64px;
+  align-items: start;
+}
+.home-questions-intro h2 { margin: 0; }
+.home-questions .home-questions-intro a.btn { text-decoration: none; }
+.home-questions-intro p { max-width: 36ch; margin: 12px 0 24px; color: var(--muted); line-height: 1.65; }
+.home-questions-list { border-top: 1px solid var(--border); }
+.home-questions details { border-bottom: 1px solid var(--border); }
+.home-questions summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  padding-block: 16px;
+  font-size: 1.02rem;
+  list-style: none;
+}
+.home-questions summary::-webkit-details-marker { display: none; }
+.home-questions summary svg { flex: none; color: var(--purple); transition: transform 0.2s ease; }
+.home-questions details[open] summary svg { transform: rotate(180deg); }
+.home-questions details p { margin: -4px 0 0; padding-bottom: 20px; max-width: 62ch; color: var(--muted); line-height: 1.65; }
+@media (min-width: 900px) {
+  .home-questions { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+  .home-questions-intro { position: sticky; top: 110px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-questions summary svg { transition: none; }
+}
+
+/* ---------- Footer lines up with the page content ---------- */
+.footer-grid { max-width: 1240px; padding-inline: 28px; }

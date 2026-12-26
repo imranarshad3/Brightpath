@@ -1,5 +1,11 @@
+import { siteOrigin } from '@/lib/site-origin';
 import './globals.css';
 import './premium.css';
+import './home.css';
+import './sections-views.css';
+import './sections-pages.css';
+import './sections-dash-a.css';
+import './sections-dash-b.css';
 import { cookies } from 'next/headers';
 import { preferencesFromCookieStore } from '../lib/preferences';
 import { ClerkProvider } from '@clerk/nextjs';
@@ -9,14 +15,14 @@ import Footer from '../components/Footer';
 
 
 export const metadata = {
-  metadataBase: new URL('https://brightpath.edu.pk'),
+  metadataBase: new URL(siteOrigin()),
   // Each page sets its own full, brand-qualified title (e.g. "About — BrightPath School"),
   // so no template is applied here to avoid doubled brand names.
   title: 'BrightPath School & LMS — Learn • Grow • Excel',
   description:
     'A bilingual school platform for Play Group to Class 10 with attendance, results, fees, quizzes, timetable and notices in English and Urdu.',
   applicationName: 'BrightPath School & LMS',
-  keywords: ['BrightPath School', 'LMS', 'Lahore school', 'Play Group to Class 10', 'online learning'],
+  keywords: ['BrightPath School', 'LMS', 'Play Group to Class 10', 'online learning'],
   icons: {
     icon: '/images/logo.png',
     apple: '/images/logo.png',

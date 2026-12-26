@@ -1,5 +1,6 @@
+import { matchesHomeworkAudience } from '@/lib/homework-audience';
 import { NextResponse } from 'next/server';
-import { getCurrentProfile, sectionLabel } from '@/lib/auth';
+import { getCurrentProfile } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/audit';
 import { validateUploadFile } from '@/lib/uploads';
@@ -43,7 +44,7 @@ export async function GET(_request, { params }) {
     if (!homework) {
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
-    if (profile.role === 'student' && homework.section !== sectionLabel(profile.section)) {
+    if (profile.role === 'student' && !matchesHomeworkAudience(homework, profile)) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
     const { data, error } = await db

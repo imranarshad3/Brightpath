@@ -43,15 +43,22 @@ export async function GET(_request, { params }) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 
-    const [{ data: student }, { data: transactions }] = await Promise.all([
+    if (fee.status !== 'Paid') {
+      return NextResponse.json({ error: 'receipt_unavailable' }, { status: 404 });
+    }
+
+    const [{ data: student, error: studentError }, { data: transactions, error: txError }] = await Promise.all([
       db.from('profiles').select('*').eq('id', fee.student_id).maybeSingle(),
       db
         .from('fee_transactions')
         .select('*')
         .eq('fee_id', fee.id)
+        .eq('status', 'Completed')
         .order('paid_at', { ascending: false })
         .limit(1),
     ]);
+
+    if (studentError || txError) throw studentError || txError;
 
     const tx = (transactions || [])[0] || null;
 
@@ -62,7 +69,7 @@ export async function GET(_request, { params }) {
         studentName: student?.full_name || 'N/A',
         className: student?.class_name || 'N/A',
         section: student?.section || null,
-        amount: fee.amount,
+        amount: tx?.amount ?? fee.amount,
         status: fee.status,
         paidAt: tx?.paid_at || fee.paid_at,
         invoiceNo: fee.invoice_no,
