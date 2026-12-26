@@ -51,13 +51,18 @@ test.describe('teacher workflows', () => {
       (r) => r.url().endsWith('/api/homework') && r.request().method() === 'POST'
     );
     await dialog.getByRole('button', { name: 'Assign Homework', exact: true }).click();
-    expect((await assignResponse).status()).toBe(201);
+    const createdRes = await assignResponse;
+    expect(createdRes.status()).toBe(201);
+    const createdBody = await createdRes.json();
     await expectToast(page, 'Homework assigned and synced to student portals!');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await clickTab(page, 'Homework');
     await expect(
       page.locator('tr', { hasText: 'Write a paragraph about your favourite book' })
+    ).toBeVisible();
+    await expect(
+      page.locator('.portal-soft').filter({ has: page.locator(`#hw-file-${createdBody.homework.id}`) })
     ).toBeVisible();
 
     await contextPageRefresh(page);

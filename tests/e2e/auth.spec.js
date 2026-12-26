@@ -12,6 +12,25 @@ test.describe('authentication and role routing', () => {
     await expect(page.getByText('Sign in to BrightPath')).toBeVisible();
   });
 
+  test('switches between login portals without changing account access', async ({ context, page }) => {
+    await page.goto('/login');
+    await expect(page).toHaveURL(/\/sign-in$/);
+    const portals = page.getByRole('group', { name: 'Choose your portal' });
+    const student = portals.getByRole('radio', { name: 'Student', exact: true });
+    await expect(student).toBeChecked();
+    await expect(student).toBeEnabled();
+    await student.press('ArrowRight');
+    await expect(portals.getByRole('radio', { name: 'Teacher', exact: true })).toBeChecked();
+    await expect(portals.getByText('Manage classes, assignments and attendance.')).toBeVisible();
+
+    await portals.getByText('Admin', { exact: true }).click();
+    await expect(portals.getByRole('radio', { name: 'Admin', exact: true })).toBeChecked();
+    await expect(portals.getByText('Manage student records, staff and admissions.')).toBeVisible();
+    await loginAs(context, 'student1');
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/student\/primary$/);
+  });
+
   const roleHomes = [
     ['admin', '/admin', 'Welcome Back, Admin!'],
     ['principal', '/principal', 'Principal Executive Portal'],
